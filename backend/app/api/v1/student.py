@@ -8,8 +8,15 @@ from app.core import time as clock
 from app.core.errors import AppError
 from app.deps import DbSession, StudentUser, client_ip
 from app.models import ListingStatus
-from app.schemas.meals import ListingOut, MyReservationsOut, ReservationCreate, ReservationOut
+from app.schemas.meals import (
+    ListingOut,
+    MyReservationsOut,
+    QrOut,
+    ReservationCreate,
+    ReservationOut,
+)
 from app.services import listings as listing_service
+from app.services import qr as qr_service
 from app.services import reservations as reservation_service
 
 router = APIRouter(tags=["student"])
@@ -40,6 +47,10 @@ def create_reservation(
 
 @router.get("/reservations/me", response_model=MyReservationsOut)
 def my_reservations(db: DbSession, student: StudentUser):
+    # Zamanlayıcı henüz çalışmadıysa öğrencinin süresi dolmuş rezervasyonlarını şimdi kapat:
+    # böylece "aktif" kaybolduğunda geçmişte durumu EXPIRED olarak görünür (arayüz nedenini bilir)
+    if reservation_service.expire_due(db, clock.utcnow(), student_id=student.id):
+        db.commit()
     used, limit = reservation_service.today_usage(db, student)
     return MyReservationsOut(
         server_time=clock.utcnow(),
@@ -47,6 +58,18 @@ def my_reservations(db: DbSession, student: StudentUser):
         history=reservation_service.history_for(db, student),
         today_used=used,
         daily_limit=limit,
+    )
+
+
+@router.get("/reservations/{reservation_id}/qr", response_model=QrOut)
+def reservation_qr(reservation_id: uuid.UUID, db: DbSession, student: StudentUser):
+    """Aktif rezervasyonun teslimat QR'ı. İptal edilmiş/süresi dolmuş/teslim alınmış ise 410."""
+    view = qr_service.for_student(db, student, reservation_id)
+    return QrOut(
+        reservation=ReservationOut.model_validate(view.reservation),
+        qr_payload=view.payload,
+        manual_code=view.manual_code,
+        server_time=clock.utcnow(),
     )
 
 

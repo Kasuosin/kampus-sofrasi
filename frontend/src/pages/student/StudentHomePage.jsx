@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { cancelReservation, createReservation, getListings, getMyReservations } from '../../api/meals'
 import AppShell from '../../components/AppShell'
 import Badge from '../../components/Badge'
+import ReservationQr from '../../components/ReservationQr'
 import Spinner from '../../components/Spinner'
 import { Alert } from '../../components/ui'
 import useCountdown from '../../hooks/useCountdown'
@@ -16,6 +17,7 @@ import {
 } from '../../utils/format'
 
 const POLL_MS = 30000 // ilan listesi 30 sn'de bir yenilenir (anlık arz)
+const ACTIVE_POLL_MS = 5000 // aktif rezervasyon varken teslimat sonucu hızlı görünsün
 
 function ActiveReservation({ reservation, serverTime, fetchedAt, onCancel, onExpired, busy }) {
   const remaining = useCountdown(reservation.expires_at, serverTime, fetchedAt)
@@ -61,9 +63,28 @@ function ActiveReservation({ reservation, serverTime, fetchedAt, onCancel, onExp
           <p className="text-xs text-gray-500">Son: {formatTime(reservation.expires_at)}</p>
         </div>
       </div>
+      <div className="mt-4 border-t border-gray-100 pt-4">
+        <div className="mb-3 flex items-center justify-center gap-2">
+          <span className="text-sm text-gray-600">QR durumu:</span>
+          {remaining > 0 ? (
+            <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-700">
+              Geçerli
+            </span>
+          ) : (
+            <span className="rounded-full bg-gray-200 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+              Süresi doldu
+            </span>
+          )}
+        </div>
+        <ReservationQr reservationId={reservation.id} expired={remaining === 0} />
+        <p className="mt-3 text-center text-xs text-gray-600">
+          QR'ı {listing.cafeteria.name} görevlisine gösterin. Kod tek kullanımlıktır ve yalnızca bu
+          rezervasyon için, {formatTime(reservation.expires_at)}'e kadar geçerlidir.
+        </p>
+      </div>
       <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-        Teslimat için QR kod S3 sprintinde eklenecek. Süre dolmadan yemekhaneye gidin; teslim
-        alınmayan rezervasyon otomatik iptal edilir ve teslim alınmadı olarak kaydedilir.
+        Süre dolmadan teslim alın; teslim alınmayan rezervasyon otomatik iptal edilir ve "teslim
+        alınmadı" olarak kaydedilir.
       </p>
       <div className="mt-4 flex gap-2">
         {confirming ? (
@@ -145,10 +166,26 @@ export default function StudentHomePage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [outcome, setOutcome] = useState(null)
+  const lastActiveId = useRef(null)
 
   const load = useCallback(async () => {
     try {
       const [l, m] = await Promise.all([getListings(), getMyReservations()])
+      // Aktif rezervasyon kaybolduysa nedenini geçmişten bul: teslim mi, süre aşımı mı?
+      const prev = lastActiveId.current
+      if (prev && !m.active) {
+        const r = m.history.find((h) => h.id === prev)
+        if (r?.status === 'PICKED_UP') {
+          setOutcome({ kind: 'success', text: `Teslimat tamamlandı: ${r.listing.name}. Afiyet olsun!` })
+        } else if (r?.status === 'EXPIRED') {
+          setOutcome({
+            kind: 'info',
+            text: 'Rezervasyonunuzun süresi doldu ve QR kod geçersiz hale geldi. Teslim alınmayan rezervasyonlar "teslim alınmadı" olarak kaydedilir; sık tekrarlanması rezervasyon kısıtlamasına yol açabilir.',
+          })
+        }
+      }
+      lastActiveId.current = m.active?.id ?? null
       setListings(l)
       setMine(m)
       setFetchedAt(Date.now())
@@ -160,14 +197,19 @@ export default function StudentHomePage() {
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- load() state'i yalnızca await sonrasında (asenkron) günceller
     load()
-    const id = setInterval(load, POLL_MS)
-    return () => clearInterval(id)
   }, [load])
+
+  const hasActive = Boolean(mine?.active)
+  useEffect(() => {
+    const id = setInterval(load, hasActive ? ACTIVE_POLL_MS : POLL_MS)
+    return () => clearInterval(id)
+  }, [load, hasActive])
 
   async function handleReserve(listingId) {
     setBusy(true)
     setError('')
     setNotice('')
+    setOutcome(null)
     try {
       await createReservation(listingId)
       await load() // mesaj, ekran güncel veriyle yenilendikten SONRA gösterilir
@@ -185,6 +227,7 @@ export default function StudentHomePage() {
     setError('')
     try {
       await cancelReservation(mine.active.id)
+      lastActiveId.current = null // kendi iptali: "süre doldu" mesajı gösterilmesin
       await load()
       setNotice('Rezervasyon iptal edildi; porsiyon tekrar diğer öğrencilere açıldı.')
     } catch (err) {
@@ -214,6 +257,7 @@ export default function StudentHomePage() {
     <AppShell title="Bugünün fırsatları">
       <Alert>{error}</Alert>
       <Alert kind="success">{notice}</Alert>
+      {outcome && <Alert kind={outcome.kind}>{outcome.text}</Alert>}
 
       {mine.active && (
         <ActiveReservation

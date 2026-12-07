@@ -7,6 +7,7 @@ from app.models.cafeteria import Cafeteria, StaffAssignment
 from app.models.enums import (
     CancelReason,
     ListingStatus,
+    QrKind,
     ReservationStatus,
     RevokeReason,
     UserRole,
@@ -14,6 +15,7 @@ from app.models.enums import (
     VerificationPurpose,
 )
 from app.models.meal import MealListing, Reservation
+from app.models.qr import QrToken
 from app.models.student_registry import StudentRegistry
 from app.models.system_setting import SystemSetting
 from app.models.user import User
@@ -26,6 +28,8 @@ __all__ = [
     "EmailVerification",
     "ListingStatus",
     "MealListing",
+    "QrKind",
+    "QrToken",
     "RefreshToken",
     "Reservation",
     "ReservationStatus",

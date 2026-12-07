@@ -8,7 +8,7 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 
 | Doküman bilgisi | |
 |---|---|
-| Sürüm | **v2.2** (S2 sprinti sonu) |
+| Sürüm | **v2.3** (S3 sprinti sonu) |
 | Durum | Taslak – ekip onayına açık |
 | Son güncelleme | 07.12.2026 |
 | Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
@@ -547,27 +547,34 @@ sequenceDiagram
     B->>D: kısıtlama / aktif rezervasyon / günlük limit kontrolü
     B->>D: UPDATE meal_listings SET remaining = remaining-1 WHERE ... AND remaining > 0
     D-->>B: 1 satır güncellendi (porsiyon ayrıldı)
-    B->>D: INSERT reservation (expires_at = now + 15 dk) + qr_token (yalnızca hash)
-    B-->>F: rezervasyon + QR token (yalnızca bir kez döner)
-    F-->>O: QR kod + geri sayım
-    O->>G: QR kodu gösterir
-    G->>B: POST /staff/qr/verify {token}
-    B->>D: UPDATE qr_tokens SET used_at = now() WHERE hash = ? AND used_at IS NULL AND expires_at > now()
-    D-->>B: 1 satır → geçerli
-    B->>D: reservation → PICKED_UP, audit_log
+    B->>D: INSERT reservation + qr_token (nonce, token özeti, kısa kod özeti) – aynı transaction
+    B-->>F: rezervasyon
+    F->>B: GET /reservations/{id}/qr
+    B-->>F: "YD1.<token>" + kısa kod (sunucu, nonce + SECRET_KEY ile yeniden üretir)
+    F-->>O: QR + kısa kod + geri sayım
+    O->>G: QR'ı gösterir (veya kısa kodu söyler)
+    G->>B: POST /staff/deliveries/verify {cafeteria_id, code}
+    B->>D: özetle QR bul → rezervasyon FOR UPDATE → QR FOR UPDATE
+    B->>B: yemekhane / kullanılmış / iptal / süre kontrolleri
+    B->>D: reservation → PICKED_UP, qr.used_at, audit_log (tek transaction)
     B-->>G: "Teslim edilebilir: <yemek adı>"
+    F->>B: (5 sn'de bir) GET /reservations/me
+    F-->>O: "Teslimat tamamlandı. Afiyet olsun!"
 ```
 
 ### 8.2. QR Token Güvenliği
 
 | Gereksinim | Uygulama |
 |---|---|
-| Benzersiz ve tahmin edilemez | `secrets.token_urlsafe(32)`: 256 bit kriptografik rastgelelik |
+| Benzersiz ve tahmin edilemez | Her QR için 128 bit rastgele `nonce`; token = `base64url(HMAC-SHA256(SECRET_KEY, "qr:v1:" + nonce))` → 256 bit, 43 karakter. *(S3: v2.0'daki "yalnızca rastgele token + özet" tasarımı, QR'ın sayfa yenilenince yeniden gösterilebilmesi için bu şekilde uygulandı.)* |
 | Kişisel veri içermez | QR içinde **yalnızca rastgele token** bulunur. Öğrenci numarası, ad veya rezervasyon kimliği yoktur |
-| Veritabanı sızıntısına dayanıklı | Token'ın kendisi değil, **SHA-256 özeti** saklanır |
-| Tek kullanımlık | `used_at IS NULL` koşullu atomik `UPDATE`. İki görevli aynı anda okutsa bile yalnızca biri başarılı olur |
-| Süreli | `expires_at` (rezervasyon için 15 dk). Süresi geçen token reddedilir |
-| Doğru yerde kullanım | Görevli yalnızca **atandığı yemekhanenin** QR'larını teslim edebilir |
+| Veritabanı sızıntısına dayanıklı | Token'ın kendisi değil, **SHA-256 özeti** ve `nonce` saklanır. `SECRET_KEY` bilinmeden nonce'tan token üretilemez; veritabanı sızıntısı tek başına sahte QR üretmeye yetmez. *(Sınırlılık: veritabanı ve `SECRET_KEY` birlikte ele geçirilirse aktif QR'lar yeniden üretilebilir; bu durumda zaten tüm oturum güvenliği de kaybedilmiş olur.)* |
+| Elle giriş | Kamera okuyamazsa 8 karakterlik kısa kod (Crockford base32, 40 bit, ör. `K7QM-3XWA`) kullanılır. Kod yine HMAC ile türetilir, yalnızca özeti saklanır; yalnızca **kullanılabilir** QR'lar arasında benzersizdir (kısmi unique index). Kısa kod daha az rastgeledir; bu nedenle yalnızca **atanmış görevli**, yalnızca **o yemekhanede** ve süre içinde kullanabilir; görevli başına **5 dakikada 30 hatalı deneme** sınırı vardır |
+| Tek kullanımlık | Teslimat tek transaction'dır: önce rezervasyon, sonra QR satırı `FOR UPDATE` ile kilitlenir. Aynı QR'ı ikinci okutan işlem birincinin bitmesini bekler ve "daha önce kullanıldı" yanıtı alır (8 eşzamanlı okutmayla test edildi). İptal ve zamanlayıcı da **aynı kilit sırasını** izler; kilitlenme (deadlock) oluşmaz |
+| Süreli ve iptalde geçersiz | Rezervasyon iptal edilince veya süresi dolunca QR `revoked_at` ile geçersiz kılınır. Doğrulama ayrıca `expires_at`'i kontrol eder; zamanlayıcı henüz çalışmamış olsa bile süresi geçmiş QR reddedilir |
+| Doğru yerde kullanım | Görevli, bulunduğu yemekhaneyi seçer; yalnızca **atandığı** yemekhanede ve yalnızca **o yemekhanenin** QR'larını teslim edebilir |
+| İşlem kaydı | Her başarılı teslimat (`DELIVERY_COMPLETED`) ve her başarısız deneme (`QR_VERIFY_FAILED`, neden ile) kaydedilir. Okutulan token/kod **kaydedilmez** |
+| Rol | Teslimatı yalnızca `staff` rolü yapabilir; öğrenci ve yönetici 403 alır |
 | Doğrulama backend'de | Frontend QR'ı yalnızca okur ve iletir. Geçerlilik kararını her zaman backend verir |
 
 ### 8.3. Eşzamanlılık: Aynı Porsiyonun İki Kişiye Verilmemesi
@@ -593,10 +600,13 @@ sequenceDiagram
 | Zaten aktif rezervasyon var | 409 | "Aktif bir rezervasyonunuz bulunuyor." |
 | Günlük limit doldu | 429 | "Bugünkü rezervasyon hakkınızı kullandınız." |
 | Öğrenci kısıtlı | 403 | "Rezervasyon kısıtlamanız <tarih> tarihine kadar sürüyor." |
-| QR geçersiz | 404 | "Geçersiz QR kod." |
-| QR daha önce kullanılmış | 409 | "Bu QR kod daha önce kullanıldı." |
-| QR süresi dolmuş | 410 | "QR kodun süresi dolmuş." |
-| QR başka yemekhanenin | 403 | "Bu QR kod bu yemekhaneye ait değil." |
+| QR geçersiz (`qr_invalid`) | 404 | "Geçersiz QR kod." |
+| QR daha önce kullanılmış (`qr_already_used`) | 409 | "Bu QR daha önce kullanıldı (teslim saati 19:05)." |
+| QR süresi dolmuş (`qr_expired`) | 410 | "Rezervasyonun süresi dolmuş; QR geçersiz." |
+| Rezervasyon iptal edilmiş (`reservation_cancelled`) | 410 | "Rezervasyon iptal edilmiş; QR geçersiz." |
+| QR başka yemekhanenin (`wrong_cafeteria`) | 409 | "Bu QR başka bir yemekhaneye ait. Öğrenciyi doğru yemekhaneye yönlendirin." *(v2.0'da 403 planlanmıştı; görevlinin yetkisi değil QR'ın yeri hatalı olduğu için 409)* |
+| Görevli bu yemekhaneye atanmamış (`not_assigned`) | 403 | "Bu yemekhanede teslimat yapma yetkiniz yok." |
+| Çok fazla hatalı okutma (`too_many_failed_scans`) | 429 | "Çok fazla geçersiz okutma yapıldı…" |
 
 ---
 
@@ -765,7 +775,7 @@ Yönetici aylık raporda tesis bazında artan, rezerve edilen ve teslim edilen p
 | Stil | Tailwind CSS | 4.3 | Arayüz tasarımı |
 | Yönlendirme | React Router | 7.18 | Sayfa ve rol bazlı rotalar |
 | HTTP istemcisi | axios | 1.22 | API çağrıları |
-| QR (planlı, S3) | qrcode.react, html5-qrcode | — | QR gösterme ve okuma |
+| QR | qrcode.react, html5-qrcode | 4.2 / 2.3.9 | QR gösterme (SVG) ve kamera ile okuma. Okuma kodu yalnızca görevli teslimat sekmesinde yüklenir (ayrı paket) |
 | Grafik (planlı, S5) | recharts | — | İstatistik paneli |
 | Veritabanı | PostgreSQL (Docker) | 16.16 | Ana veritabanı |
 | Konteyner | Docker / Docker Compose | 29.10 | Veritabanı ortamı |
@@ -926,7 +936,7 @@ erDiagram
 
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
-| `qr_tokens` | id, token_hash, kind (`RESERVATION`/`SUSPENDED_MEAL`), reservation_id → reservations, claim_id → suspended_meal_claims, cafeteria_id → cafeterias, expires_at, used_at, used_by → users, created_at | `token_hash` UNIQUE. CHECK: reservation_id ve claim_id'den **tam olarak biri** dolu. reservation_id UNIQUE, claim_id UNIQUE |
+| `qr_tokens` ✅ | id, kind (`RESERVATION`/`SUSPENDED_MEAL`), reservation_id → reservations, cafeteria_id → cafeterias, nonce, token_hash, manual_code_hash, expires_at, used_at, used_by → users, revoked_at, created_at. *(claim_id: S4'te eklenecek)* | `token_hash` UNIQUE, `reservation_id` UNIQUE; kısmi UNIQUE (manual_code_hash) WHERE used_at IS NULL AND revoked_at IS NULL. CHECK: RESERVATION ⇒ reservation_id dolu; used_at ⇒ used_by dolu |
 
 **Askıda Öğün**
 
@@ -967,10 +977,10 @@ Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bea
 | Yönetici – öğrenci listesi | `POST /admin/registry/import?dry_run=&deactivate_missing=` (CSV, en fazla 5 MB, ya hep ya hiç) | Yönetici | S1 ✅ (yalnızca API; arayüz S4) |
 | İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 ✅ |
 | Rezervasyon | `POST /reservations`, `GET /reservations/me` (aktif + geçmiş + günlük kullanım + sunucu saati), `POST /reservations/{id}/cancel` | Öğrenci | S2 ✅ |
-| Rezervasyon QR | `GET /reservations/{id}/qr` | Öğrenci | S3 |
+| Rezervasyon QR | `GET /reservations/{id}/qr` (410: iptal / süresi dolmuş / teslim alınmış) | Öğrenci | S3 ✅ |
 | Parola sıfırlama | `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm` | Herkes | S2 ✅ |
 | Görevli | `GET /staff/context`, `GET /staff/listings`, `POST /staff/listings`, `POST /staff/listings/{id}/add-portions`, `POST /staff/listings/{id}/close` | Görevli | S2 ✅ |
-| Görevli – teslimat | `POST /staff/qr/verify` | Görevli | S3 |
+| Görevli – teslimat | `POST /staff/deliveries/verify` {cafeteria_id, code: QR içeriği veya kısa kod}, `GET /staff/deliveries?cafeteria_id=` (bugünün teslimatları, öğrenci kimliği olmadan) | Görevli | S3 ✅ |
 | Yönetici – yemekhane ve ayarlar | `GET/POST /admin/cafeterias`, `PATCH /admin/cafeterias/{id}`, `GET /admin/staff-users`, `GET /admin/cafeterias/{id}/staff`, `PUT/DELETE /admin/cafeterias/{id}/staff/{user_id}`, `GET/PATCH /admin/settings` | Yönetici | S2 ✅ (yalnızca API; arayüz S4) |
 | Askıda Öğün | `POST /support-applications`, `GET /support-applications/me`, `POST /suspended-meals/claim`, `GET /suspended-meals/claims/{id}/qr` | Öğrenci | S4 |
 | Yönetici | `/admin/users`, `/admin/cafeterias`, `/admin/staff-assignments`, `/admin/sponsors`, `/admin/donations`, `/admin/support-applications/{id}/decide`, `/admin/reservations/{id}/excuse`, `/admin/restrictions`, `/admin/settings`, `/admin/audit-logs` | Yönetici | S4–S5 |
@@ -1147,6 +1157,12 @@ Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesind
 | YDA-21 Eşzamanlılık ve süre aşımı testleri | ✅ Tamamlandı | 10 tekrarda kararlı |
 | *(S2'ye eklendi)* Parola sıfırlama | ✅ Tamamlandı | Ekip kararıyla S2 kapsamına alındı |
 | *(S2'ye eklendi)* Yemekhane yönetimi + görevli ataması + ayarlar API | ✅ Tamamlandı | Plan S4 idi (YDA-31); görevli ilan girebilsin diye API S2'de yapıldı, **arayüzü S4'te** |
+| YDA-22 QR token üretimi | ✅ Tamamlandı | Nonce + HMAC tasarımı (bkz. §8.2) |
+| YDA-23 QR doğrulama ve teslimat | ✅ Tamamlandı | Kısa kodla elle giriş ve hatalı deneme sınırı eklendi |
+| YDA-24 Öğrenci QR gösterimi | ✅ Tamamlandı | Teslim bildirimi ve süre doldu mesajı dahil |
+| YDA-25 Kamera ile okuma + elle giriş | ✅ Tamamlandı | Bilgisayar/sahte kamera ile test edildi; **gerçek telefon testi yapılmadı** (ekip kararı) |
+| YDA-26 Günlük teslimat ekranı | ✅ Tamamlandı | Görevli panelinde "QR ile teslimat" sekmesi |
+| YDA-27 QR güvenlik ve tekrar kullanım testleri | ✅ Tamamlandı | 29 test; eşzamanlılık testleri 10 tekrarda kararlı |
 
 ---
 
@@ -1341,6 +1357,38 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 | B11 | Görsel test otomasyonu (Playwright) projeye eklenmedi; tekrar çalıştırılabilir bir frontend testi depoda yok | Gelecek değişikliklerde görsel regresyon elle kontrol edilmeli | Onaylı yığında frontend test aracı yok; eklenmesi ekip kararı |
 | B12 | Seed görevlisinin adı rol adıyla aynı olduğu için üst çubukta "Yemekhane Görevlisi · Yemekhane Görevlisi" yazıyor | Yalnızca örnek veri, kozmetik | Yönetici arayüzüyle (S4) düzenlenebilir |
 
+> S2'deki B9 (QR teslimat yok) S3'te **kapatıldı**.
+
+### 23.6. S3 Test Sonuçları ve Bilinen Sorunlar
+
+| Test | Sonuç |
+|---|---|
+| pytest | **174/174 geçti** (S1–S2'nin 145 testi dahil; yaklaşık 30 sn) |
+| – QR oluşturma | Token `YD1.` + 43 karakter; öğrenci no, e-posta, rezervasyon kimliği içermiyor; veritabanının hiçbir sütununda token veya kısa kod düz metin yok; yenilemede aynı QR, 30 rezervasyonda 30 farklı QR; yalnızca sahibi görebiliyor |
+| – Teslimat | Geçerli QR ve kısa kod (küçük harf, tiresiz, boşluklu) ile teslim; durum `PICKED_UP`, `picked_up_by`, `used_at` dolu; porsiyon ve sayılar tutarlı; günlük teslimat geçmişinde öğrenci kimliği yok |
+| – Ret senaryoları | Geçersiz (4 biçim), ikinci okutma (QR ve kısa kodla), süresi dolmuş (tam sınırda 15:00 → ret, 14:59 → kabul), zamanlayıcının kapattığı, iptal edilmiş, yanlış yemekhane, atanmamış görevli, öğrenci/yönetici/oturumsuz erişim, hatalı deneme sınırı (429) |
+| – Eşzamanlılık | Aynı QR'ı 8 istek (2 görevli) aynı anda → tam 1 teslimat; iptal ↔ teslimat yarışı (5 deneme) → her seferinde yalnızca biri; zamanlayıcı ↔ teslimat yarışı → süresi geçmiş QR asla teslim edilmiyor. **10 tekrarda kararlı** |
+| Migration | upgrade → downgrade → upgrade, `alembic check` temiz |
+| Postman (Newman) | **57 istek, 102/102 kontrol**; art arda iki kez (tekrarlanabilir) |
+| **Görsel test (Edge, headless)** | **19/19.** Görevli kamerası, öğrencinin gerçek QR'ını içeren **sahte kamera videosuyla** beslendi; `html5-qrcode` QR'ı kameradan okudu ve teslimat tamamlandı. Kamera açık kalırken aynı QR ikinci kez teslim edilmedi. Elle giriş (geçerli, tekrar, geçersiz, iptal, süresi dolmuş), öğrencinin "Teslimat tamamlandı" ve "süresi doldu" bildirimleri, **kamera izni reddedildiğinde açıklayıcı mesaj**, mobil (390 px) ve masaüstü. Ekran görüntüleri tek tek incelendi |
+
+**Testlerin bulduğu ve düzeltilen hatalar:**
+1. *(Görsel test)* Rezervasyon süresi dolup zamanlayıcı henüz çalışmadığında öğrencinin aktif rezervasyonu ekrandan sessizce kayboluyor, "süre doldu" açıklaması gösterilmiyordu. `/reservations/me` artık öğrencinin süresi geçmiş rezervasyonlarını anında `EXPIRED` yapıyor (regresyon testi eklendi).
+2. *(pytest)* Hatalı okutma sınırı, veritabanı saatiyle yazılan kayıt zamanını uygulama saatiyle karşılaştırıyordu; aynı saat kaynağı kullanılacak şekilde düzeltildi. Benzer bir karışıklık ilan oluşturma zamanında da giderildi.
+3. *(Build)* QR okuma kütüphanesi ana paketi 500 KB üzerine çıkarıyordu; teslimat paneli ayrı ve yalnızca görevli sekmesi açılınca yüklenecek şekilde bölündü (öğrenci ana paketi ~373 KB).
+4. *(Görsel test)* Mobilde görevli teslimat geçmişi satırlarının kırılması düzeltildi.
+
+**Bilinen sorunlar ve sınırlamalar (S3 sonu):**
+
+| # | Konu | Etki | Plan |
+|---|---|---|---|
+| B13 | **Gerçek telefon kamerasıyla test yapılmadı** (ekip kararı). Telefon kamerası HTTPS gerektirir | Gerçek cihazdaki odaklama/ışık sorunları bilinmiyor | Sonraki aşamada HTTPS ile telefon testi |
+| B14 | `html5-qrcode` 2023'ten beri güncellenmiyor | Uzun vadede tarayıcı uyumluluğu riski | İzlenecek; gerekirse bakımı süren bir kütüphaneye geçilir (arayüz tek bileşende soyutlandı) |
+| B15 | Öğrenci teslimat bildirimini 5 sn'lik yoklamayla alıyor | En fazla 5 sn gecikme | Kabul edilebilir |
+| B16 | QR, SECRET_KEY'e bağlıdır: anahtar değiştirilirse o an aktif QR'lar geçersizleşir | Anahtar değişiminde en fazla 15 dk'lık rezervasyonlar etkilenir | Anahtar değişimi servis saatleri dışında yapılmalı |
+| B17 | Geliştirme veritabanında görsel/Postman testlerinden kalan çok sayıda örnek ilan ve sahte öğrenci kaydı var | Yalnızca yerel geliştirme verisi | Gerekirse `docker compose down -v` + migration + seed ile sıfırlanır |
+| B8, B2, B4, B5, B6 | S2'den devam (no-show yaptırımı S5, IP hız sınırı S6, yönetici arayüzü S4, e-posta uzantısı teyidi) | — | — |
+
 ---
 
 ## 24. MCP ve Skills Kullanımı
@@ -1352,12 +1400,12 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 - **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
 - **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
 
-### 24.2. Kullanım Durumu (S2 sonu, 07.12.2026)
+### 24.2. Kullanım Durumu (S3 sonu, 07.12.2026)
 
 | Tür | Kullanılan | Açıklama |
 |---|---|---|
-| MCP sunucusu | **Kullanılmadı** | S0–S2 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
-| Skill | **1 kez çağrıldı, kullanılamadı** | S2'de görsel test için `claude-in-chrome` Skill'i çağrıldı; kullanıcı Chrome eklentisini kurmamayı tercih ettiği için **hiçbir tarayıcı işlemi bu Skill ile yapılmadı**. Görsel test bunun yerine Playwright + Microsoft Edge ile yapıldı (bkz. §25). S0–S1'de Skill kullanılmadı |
+| MCP sunucusu | **Kullanılmadı** | S0–S3 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| Skill | **1 kez çağrıldı, kullanılamadı** | S2'de görsel test için `claude-in-chrome` Skill'i çağrıldı; kullanıcı Chrome eklentisini kurmamayı tercih ettiği için **hiçbir tarayıcı işlemi bu Skill ile yapılmadı**. S0, S1 ve S3'te Skill kullanılmadı. Görsel testler Playwright + Microsoft Edge ile yapıldı (bkz. §25) |
 
 Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
 
@@ -1453,7 +1501,11 @@ Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencileri
 | A21 | 15 dk sürenin başlangıcı (v2.2) | Rezervasyon anından | Teslim başlangıcından (teslim bitişini aşmaz) | Erken rezervasyonun teslim başlamadan dolmaması (S2, **onaya sunuldu**) |
 | A22 | Tek aktif rezervasyon (v2.2) | Kısmi unique index | Öğrenci satırı kilidi + ayar | Limit yönetici tarafından değiştirilebilsin (S2) |
 | A23 | Parola sıfırlama (v2.2) | Planda yok | S2'de eklendi | Ekip kararı |
-| A24 | Yemekhane/atama/ayar API'si (v2.2) | S4 | API S2'de, arayüz S4'te | Görevlinin ilan girebilmesi için gerekli |
+| A24 | Yemekhane/atama/ayar API'si (v2.2) | S4 | API S2'de, arayüz S4'te | Görevlinin ilan girebilmesi için gerekli (S3'te ekip onayladı) |
+| A25 | QR token üretimi (v2.3) | Rastgele token, yalnızca özet | Rastgele nonce + HMAC(SECRET_KEY) ile türetilen token; özet + nonce saklanır | QR'ın yeniden gösterilebilmesi; DB sızıntısı tek başına yetmez (S3) |
+| A26 | Elle kod girişi (v2.3) | Yok | 8 karakterlik kısa kod + hatalı deneme sınırı | Kamera okuyamadığında teslimat (S3 gereksinimi) |
+| A27 | Yanlış yemekhane hatası (v2.3) | 403 | 409 `wrong_cafeteria` | Görevlinin yetkisi değil QR'ın yeri hatalı; atanmamış yemekhane için 403 `not_assigned` ayrı |
+| A28 | Uç nokta adı (v2.3) | `POST /staff/qr/verify` | `POST /staff/deliveries/verify` + `GET /staff/deliveries` | Teslimat kaynağı etrafında adlandırma |
 
 ## Ek B: v1.0 İçindekiler Eşlemesi
 

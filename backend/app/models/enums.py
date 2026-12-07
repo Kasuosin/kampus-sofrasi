@@ -40,6 +40,11 @@ class ReservationStatus(StrEnum):
     EXPIRED = "EXPIRED"  # süresi içinde teslim alınmadı (no-show)
 
 
+class QrKind(StrEnum):
+    RESERVATION = "RESERVATION"
+    SUSPENDED_MEAL = "SUSPENDED_MEAL"  # S4: askıda öğün QR'ı
+
+
 class CancelReason(StrEnum):
     STUDENT = "STUDENT"  # günlük limite SAYILIR
     STAFF = "STAFF"  # sayılmaz

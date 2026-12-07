@@ -162,3 +162,36 @@ class MyReservationsOut(BaseModel):
     history: list[ReservationOut]
     today_used: int
     daily_limit: int
+
+
+# ------------------------------------------------------------------ QR ve teslimat (S3)
+
+
+class QrOut(BaseModel):
+    """Öğrencinin aktif rezervasyon QR'ı. qr_payload yalnızca rastgele token içerir."""
+
+    reservation: ReservationOut
+    qr_payload: str
+    manual_code: str
+    server_time: datetime
+
+
+class DeliveryVerify(BaseModel):
+    cafeteria_id: uuid.UUID
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=200)]
+
+
+class DeliveryOut(BaseModel):
+    reservation_id: uuid.UUID
+    meal_name: str
+    price: Decimal
+    delivered_at: datetime
+    message: str
+
+
+class DeliveryHistoryItem(BaseModel):
+    reservation_id: uuid.UUID
+    meal_name: str
+    price: Decimal
+    delivered_at: datetime
+    delivered_by: str | None

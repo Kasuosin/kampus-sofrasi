@@ -9,6 +9,41 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 07.12.2026 – S3: QR kod sistemi ve görevli teslimat ekranı
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | — | **Kullanılmadı** |
+| Yerleşik araçlar | Read / Write / Edit / Grep | Kod, test, doküman; Read ile ekran görüntüleri incelendi |
+| Yerleşik araçlar | PowerShell | Alembic, pytest (eşzamanlılık 10 tekrar), ruff, oxlint, build, sunucular, seed |
+| Tarayıcı otomasyonu | `playwright-core` + Microsoft Edge (headless), geçici klasörde | 19 adımlık görsel test; Edge'in sahte kamera özelliği (`--use-file-for-fake-video-capture`) ile kamera okuması |
+| npm paketi (geçici, projeye eklenmedi) | `qrcode` | Sahte kamera videosuna (Y4M) öğrencinin gerçek QR'ını çizmek için |
+| Komut satırı aracı | Newman (`npx`) | Postman koleksiyonu, iki kez |
+| Yardımcı betikler (geçici) | Postman üretici, doküman güncelleme betiği, PDF metin koruma denetimi | Tutarlı ve denetlenebilir değişiklik |
+
+**Ekibin verdiği kararlar:** S2'deki üç karar onaylandı (süre teslim başlangıcından, bitişi aşmaz; öğrenci satırı kilidi; API S2'de). `qrcode.react` ve `html5-qrcode` onaylandı. Telefon testi yerine bilgisayar kamerası + elle giriş; HTTPS kurulumu yapılmayacak.
+
+**YZ'nin önerip uyguladığı (onaya sunulan) kararlar:**
+- QR token'ın nonce + HMAC(SECRET_KEY) ile türetilmesi (yeniden gösterilebilir QR, DB'de yalnızca özet).
+- 8 karakterlik kısa kod + görevli başına hatalı deneme sınırı.
+- Kilit sırası (rezervasyon → QR) tüm işlemlerde aynı.
+- Yanlış yemekhane için 409, atanmamış görevli için 403.
+- QR okuma kodunun ayrı pakete bölünmesi (lazy loading).
+
+**Testlerin/incelemenin yakaladığı ve düzeltilen hatalar:**
+- Görsel test: süresi dolan rezervasyon zamanlayıcıdan önce ekrandan sessizce kayboluyordu → `/reservations/me` satır içi süre aşımı + regresyon testi.
+- pytest: hatalı deneme sınırında veritabanı saati ile uygulama saatinin karıştırılması.
+- Build: 500 KB üzeri paket uyarısı.
+- Görsel test: mobilde teslimat geçmişi satır kırılması.
+- YZ'nin kendi test betiği hataları (belirsiz seçici, örnek listede olmayan numara, Postman'da sorgu parametresinin aktarılmaması, eski "20 satır" beklentisi) — uygulama hatası değil, düzeltildi.
+
+**Doğrulama (S3):** pytest 174/174, eşzamanlılık 10/10 tekrar, `alembic check` temiz, Postman 102/102 (iki kez), görsel test 19/19, ruff/oxlint temiz, build başarılı.
+
+---
+
 ## 07.12.2026 – S2: Dinamik yemek rezervasyonu, zamanlayıcı, parola sıfırlama
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5

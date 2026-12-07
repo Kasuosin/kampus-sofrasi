@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 
 import {
   addPortions,
@@ -13,6 +13,9 @@ import Spinner from '../../components/Spinner'
 import { Alert, Button, Field } from '../../components/ui'
 import { errorMessage } from '../../utils/errors'
 import { LISTING_STATUS, formatTL, formatTime } from '../../utils/format'
+
+// Kamera/QR okuma kütüphanesi büyük: yalnızca teslimat sekmesi açılınca indirilir
+const DeliveryPanel = lazy(() => import('./DeliveryPanel'))
 
 const EMPTY = {
   name: '',
@@ -280,6 +283,7 @@ export default function StaffHomePage() {
   const [listings, setListings] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState('teslimat')
 
   const load = useCallback(async () => {
     try {
@@ -308,37 +312,71 @@ export default function StaffHomePage() {
     return <AppShell title="Yemekhane paneli">{error ? <Alert>{error}</Alert> : <Spinner />}</AppShell>
   }
 
+  const tabs = [
+    ['teslimat', 'QR ile teslimat'],
+    ['ilanlar', 'İlanlar'],
+  ]
+
   return (
     <AppShell title="Yemekhane paneli">
-      <Alert>{error}</Alert>
-      <Alert kind="success">{notice}</Alert>
       {context.cafeterias.length === 0 ? (
         <Alert kind="info">
-          Atanmış aktif bir yemekhaneniz yok. İlan oluşturabilmek için yöneticinin sizi bir
-          yemekhaneye ataması gerekir.
+          Atanmış aktif bir yemekhaneniz yok. İlan oluşturmak ve teslimat yapmak için yöneticinin
+          sizi bir yemekhaneye ataması gerekir.
         </Alert>
       ) : (
-        <NewListingForm context={context} onCreated={changed} />
+        <>
+          <div role="tablist" aria-label="Panel bölümleri" className="mb-5 flex gap-2 border-b border-gray-200">
+            {tabs.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                onClick={() => setTab(key)}
+                className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${
+                  tab === key
+                    ? 'border-brand-600 text-brand-700'
+                    : 'border-transparent text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'teslimat' && (
+            <Suspense fallback={<Spinner />}>
+              <DeliveryPanel cafeterias={context.cafeterias} />
+            </Suspense>
+          )}
+        </>
       )}
-      <h2 className="mb-2 text-lg font-semibold text-gray-900">Bugünün ilanları</h2>
-      {listings.length === 0 ? (
-        <p className="text-sm text-gray-600">Bugün henüz ilan oluşturulmadı.</p>
-      ) : (
-        <ul className="space-y-3">
-          {listings.map((item) => (
-            <StaffListing
-              key={item.id}
-              item={item}
-              onChanged={changed}
-              onError={(m) => {
-                setNotice('')
-                setError(m)
-              }}
-            />
-          ))}
-        </ul>
+
+      {tab === 'ilanlar' && (
+        <>
+          <Alert>{error}</Alert>
+          <Alert kind="success">{notice}</Alert>
+          {context.cafeterias.length > 0 && <NewListingForm context={context} onCreated={changed} />}
+          <h2 className="mb-2 text-lg font-semibold text-gray-900">Bugünün ilanları</h2>
+          {listings.length === 0 ? (
+            <p className="text-sm text-gray-600">Bugün henüz ilan oluşturulmadı.</p>
+          ) : (
+            <ul className="space-y-3">
+              {listings.map((item) => (
+                <StaffListing
+                  key={item.id}
+                  item={item}
+                  onChanged={changed}
+                  onError={(m) => {
+                    setNotice('')
+                    setError(m)
+                  }}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
-      <p className="mt-6 text-xs text-gray-500">QR ile teslimat ekranı S3 sprintinde eklenecek.</p>
     </AppShell>
   )
 }

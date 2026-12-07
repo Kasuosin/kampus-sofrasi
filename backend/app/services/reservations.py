@@ -28,6 +28,7 @@ from app.models import (
     User,
 )
 from app.services import audit
+from app.services import qr as qr_service
 from app.services import settings as settings_service
 
 # Günlük limite SAYILAN iptal nedenleri (onaylı kural: yalnızca öğrencinin kendi iptali)
@@ -156,6 +157,8 @@ def create(db: Session, student: User, listing_id: uuid.UUID, ip: str | None) ->
     )
     db.add(reservation)
     db.flush()
+    # QR aynı transaction içinde üretilir: biri başarısız olursa ikisi de geri alınır
+    qr_service.create_for_reservation(db, reservation, listing.cafeteria_id)
     audit.record(
         db,
         "RESERVATION_CREATED",
@@ -192,6 +195,7 @@ def cancel_by_student(
     reservation.cancel_reason = CancelReason.STUDENT
     reservation.cancelled_at = now
     _return_portion(db, reservation.listing_id, now)
+    qr_service.revoke_for_reservations(db, [reservation.id], now)
     audit.record(
         db,
         "RESERVATION_CANCELLED",
@@ -217,6 +221,7 @@ def _expire(
     )
     for listing_id, n in per_listing.items():
         _return_portion(db, listing_id, now, n)
+    qr_service.revoke_for_reservations(db, ids, now)
     for rid in ids:
         audit.record(db, "RESERVATION_EXPIRED", entity_type="reservation", entity_id=rid)
 

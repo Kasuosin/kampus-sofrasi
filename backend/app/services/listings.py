@@ -86,6 +86,8 @@ def create(db: Session, staff: User, data: NewListing, ip: str | None) -> MealLi
         pickup_start=pickup_start,
         pickup_end=pickup_end,
         status=ListingStatus.ACTIVE,
+        # "bugünün ilanları" sorgusu uygulama saatiyle yapıldığı için aynı kaynaktan atanır
+        created_at=now,
     )
     db.add(listing)
     db.flush()

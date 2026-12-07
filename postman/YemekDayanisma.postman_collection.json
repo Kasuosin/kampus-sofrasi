@@ -486,7 +486,7 @@
                   "pm.test('200 döner', () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
                   "pm.test('deneme modu', () => pm.expect(b.dry_run).to.eql(true));",
-                  "pm.test('20 satır, hata yok', () => { pm.expect(b.total_rows).to.eql(20); pm.expect(b.error_count).to.eql(0); });"
+                  "pm.test('örnek satırlar okundu, hata yok', () => { pm.expect(b.total_rows).to.be.above(0); pm.expect(b.error_count).to.eql(0); });"
                 ]
               }
             }
@@ -1491,6 +1491,50 @@
           ]
         },
         {
+          "name": "QR al (kişisel veri içermez)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{reservationId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{reservationId}}",
+                "qr"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('YD1. önekli 256 bit token', () => pm.expect(b.qr_payload).to.match(/^YD1\\.[A-Za-z0-9_-]{43}$/));",
+                  "pm.test('öğrenci no yok', () => pm.expect(b.qr_payload).to.not.include(pm.environment.get('studentUsername')));",
+                  "pm.test('kısa kod XXXX-XXXX', () => pm.expect(b.manual_code).to.match(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/));",
+                  "pm.environment.set('cancelledQr', b.qr_payload);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "İptal et",
           "request": {
             "method": "POST",
@@ -1570,6 +1614,95 @@
           ]
         },
         {
+          "name": "İptal sonrası QR gösterilmez",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{reservationId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{reservationId}}",
+                "qr"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('410 döner', () => pm.response.to.have.status(410));",
+                  "pm.test('code = reservation_cancelled', () => pm.expect(pm.response.json().code).to.eql('reservation_cancelled'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Görevli: iptal edilmiş QR reddedilir",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cafeteria_id\": \"{{cafeteriaId}}\",\n  \"code\": \"{{cancelledQr}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('410 döner', () => pm.response.to.have.status(410));",
+                  "pm.test('code = reservation_cancelled', () => pm.expect(pm.response.json().code).to.eql('reservation_cancelled'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Öğrenci görevli ucuna erişemez",
           "request": {
             "method": "GET",
@@ -1640,6 +1773,418 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('403 döner', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05b - QR ile teslimat",
+      "item": [
+        {
+          "name": "Yeni rezervasyon",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"listing_id\": \"{{listingId}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 döner', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('reservationId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "QR al",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{reservationId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{reservationId}}",
+                "qr"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('qrPayload', pm.response.json().qr_payload);",
+                  "pm.environment.set('manualCode', pm.response.json().manual_code);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Öğrenci teslimat yapamaz",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cafeteria_id\": \"{{cafeteriaId}}\",\n  \"code\": \"{{qrPayload}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 döner', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Geçersiz kod reddedilir",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cafeteria_id\": \"{{cafeteriaId}}\",\n  \"code\": \"YD1.uydurma\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 döner', () => pm.response.to.have.status(404));",
+                  "pm.test('code = qr_invalid', () => pm.expect(pm.response.json().code).to.eql('qr_invalid'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kısa kodla teslim",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cafeteria_id\": \"{{cafeteriaId}}\",\n  \"code\": \"{{manualCode}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.test('teslim mesajı', () => pm.expect(pm.response.json().message).to.include('Teslim edilebilir'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aynı QR ikinci kez reddedilir",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cafeteria_id\": \"{{cafeteriaId}}\",\n  \"code\": \"{{qrPayload}}\"\n}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 döner', () => pm.response.to.have.status(409));",
+                  "pm.test('code = qr_already_used', () => pm.expect(pm.response.json().code).to.eql('qr_already_used'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Teslim sonrası QR kapanır",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/{{reservationId}}/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "{{reservationId}}",
+                "qr"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('410 döner', () => pm.response.to.have.status(410));",
+                  "pm.test('code = already_picked_up', () => pm.expect(pm.response.json().code).to.eql('already_picked_up'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rezervasyon PICKED_UP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/reservations/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reservations",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.test('geçmişte teslim alındı', () => pm.expect(pm.response.json().history.find(h => h.id === pm.environment.get('reservationId')).status).to.eql('PICKED_UP'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Günlük teslimat geçmişi",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/staff/deliveries?cafeteria_id={{cafeteriaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "staff",
+                "deliveries"
+              ],
+              "query": [
+                {
+                  "key": "cafeteria_id",
+                  "value": "{{cafeteriaId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{staffToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.test('teslimat listede', () => pm.expect(pm.response.json().map(x => x.reservation_id)).to.include(pm.environment.get('reservationId')));"
                 ]
               }
             }

@@ -55,7 +55,7 @@ npm run dev                                  # http://localhost:5173
 
 Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır ve **tamamen sahtedir**. `9990000020` pasif öğrencidir; kayıt olamaz. Yemekhane adları da **örnektir** (gerçek DEÜ yemekhane adları kesinleşmedi).
 
-**Deneme akışı:** Görevli olarak giriş yapıp kalan porsiyon ilanı açın → başka bir tarayıcı/gizli pencerede öğrenci olarak giriş yapıp rezerve edin. Parolasını unutan kullanıcı giriş sayfasındaki "Parolamı unuttum" bağlantısını kullanır (kod yine backend konsoluna yazılır).
+**Deneme akışı:** Görevli olarak giriş yapıp "İlanlar" sekmesinden kalan porsiyon ilanı açın → başka bir tarayıcı/gizli pencerede öğrenci olarak giriş yapıp rezerve edin → öğrencinin ekranındaki QR'ı görevli panelindeki "QR ile teslimat" sekmesinde bilgisayar kamerasıyla okutun ya da QR'ın altındaki 8 karakterlik kodu elle girin. Kamera yalnızca `localhost` veya HTTPS üzerinde çalışır (telefonla deneme için HTTPS gerekir). Parolasını unutan kullanıcı giriş sayfasındaki "Parolamı unuttum" bağlantısını kullanır (kod yine backend konsoluna yazılır).
 
 **Zamanlayıcı:** Backend başlarken APScheduler da başlar (her 60 sn: süresi dolan rezervasyonları iptal eder, teslim süresi biten ilanları kapatır). Kapatmak için `SCHEDULER_ENABLED=false`.
 
