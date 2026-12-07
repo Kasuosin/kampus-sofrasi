@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     verification_resend_seconds: int = 60
     verification_max_per_hour: int = 5
 
+    # --- Zamanlanmış işler (APScheduler) ---
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = Field(60, ge=10, le=600)
+
     # --- E-posta ---
     email_backend: str = "console"  # console | smtp
     email_from: str = "noreply@example.edu.tr"

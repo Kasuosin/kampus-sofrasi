@@ -8,7 +8,7 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 
 | Doküman bilgisi | |
 |---|---|
-| Sürüm | **v2.1** (S1 sprinti sonu) |
+| Sürüm | **v2.2** (S2 sprinti sonu) |
 | Durum | Taslak – ekip onayına açık |
 | Son güncelleme | 07.12.2026 |
 | Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
@@ -405,6 +405,12 @@ Değerlendirilebilecek yöntemler:
 >
 > **Geliştirme dönemi:** Gerçek öğrenci verisi kullanılmaz. Sahte verilerden oluşan `backend/scripts/sample_students.csv` kullanılır. E-posta kodları sunucu konsoluna yazdırılır (`EMAIL_BACKEND=console`).
 >
+> **Parola sıfırlama (S2):** Kullanıcı öğrenci numarasını (görevli/yönetici e-postasını) girer. Hesap varsa ve kullanılabilir durumdaysa, kayıtlı e-postaya (öğrenciler için **üniversite e-postası**) 6 haneli kod gönderilir. Yanıt, hesabın var olup olmamasından bağımsız olarak **aynıdır**. Kod kuralları kayıt akışıyla **ortaktır** (aynı kod modülü: 10 dk, 5 deneme, 60 sn bekleme, saatte 5 kod). Kayıt kodu parola sıfırlamada, bir kullanıcının kodu başka kullanıcıda geçmez. Parola değişince:
+> - Tüm refresh token'lar iptal edilir (`revoked_reason = PASSWORD_RESET`).
+> - `users.token_version` artırılır: daha önce verilmiş access token'lar **15 dakikalık süreleri dolmadan hemen** geçersizleşir.
+> - Hesap kilidi kaldırılır (e-posta sahipliği kanıtlanmıştır) ve kullanıcıya "parolanız değiştirildi" bilgilendirme e-postası gönderilir.
+> - Askıya alınmış/devre dışı hesaplara sıfırlama kodu gönderilmez.
+>
 > **Sınırlılık:** Bu yöntem, CSV listesinin doğruluğuna ve üniversite e-posta hesabına erişime dayanır. SSO/OBS entegrasyonu olmadığı için "tam entegrasyon" iddiasında bulunulmaz.
 
 ---
@@ -471,6 +477,8 @@ Varsayılan indirim oranı %60'tır.
 > - Günlük rezervasyon limitine ulaştı mı? (en fazla 2)
 >
 > Adım 5'in teknik karşılığı §8.3'te açıklanmıştır. Adım 7'de gösterilen süre **15 dakikadır**.
+>
+> ⏳ **Süre başlangıcı (S2 yorumu, ekip onayına sunuldu):** İlan, teslim başlamadan önce (ör. 18:30) yayınlanabildiği için 15 dakika **teslim başlangıcından** itibaren sayılır ve teslim bitişini aşamaz: `bitiş = min(max(şimdi, teslim_başlangıcı) + 15 dk, teslim_bitişi)`. Örnek: teslim 19:00–19:45, rezervasyon 18:35 → 19:15'e kadar geçerli. Aksi halde 18:35'teki rezervasyon, yemekhane teslime başlamadan (18:50) dolardı.
 
 ### 7.4. Rezervasyon Durumları
 
@@ -566,12 +574,14 @@ sequenceDiagram
 
 1. **Koşullu atomik güncelleme:** `UPDATE meal_listings SET remaining_portions = remaining_portions - 1 WHERE id = :id AND status = 'ACTIVE' AND remaining_portions > 0 RETURNING remaining_portions`. PostgreSQL satır kilidi sayesinde aynı anda gelen isteklerden en fazla "kalan porsiyon" kadarı başarılı olur.
 2. **Veritabanı kısıtı (ikinci savunma hattı):** `CHECK (remaining_portions >= 0 AND remaining_portions <= total_portions)`.
-3. **Tek aktif rezervasyon:** `reservations(student_id) WHERE status = 'RESERVED'` üzerinde **kısmi unique index**. Aynı öğrencinin iki sekmeden aynı anda istek göndermesi de engellenir.
+3. **Tek aktif rezervasyon ve günlük limit (S2):** Rezervasyon işlemi önce öğrencinin `users` satırını `FOR UPDATE` ile kilitler. Aynı öğrencinin eşzamanlı istekleri (ör. iki sekme) sıraya girer; "aktif rezervasyon" ve "günlük limit" sayımları yarışa açık değildir. *(v2.0'da planlanan kısmi unique index kullanılmadı: limit yönetici tarafından değiştirilebilir olmalıdır, index bunu engellerdi. Eşzamanlılık testleriyle doğrulandı.)*
 4. Porsiyon düşme ve rezervasyon kaydı **tek bir transaction** içindedir. Herhangi bir adım başarısız olursa hepsi geri alınır.
 
 ### 8.4. 15 Dakikalık Süre ve Otomatik İptal
 
-- APScheduler her **1 dakikada** bir şunu çalıştırır: `RESERVED` ve `expires_at < now()` olan rezervasyonları `EXPIRED` yapar ve porsiyonları ilana iade eder. İş, `FOR UPDATE SKIP LOCKED` ile kilitlenen satırlar üzerinde çalışır ve **idempotent**tir: tekrar çalışsa da porsiyonu ikinci kez iade etmez.
+- APScheduler her **1 dakikada** bir bakım işini çalıştırır: süresi dolan `RESERVED` kayıtları `EXPIRED` yapar, porsiyonlarını ilana iade eder (tükenmiş ilan yeniden `ACTIVE` olur) ve teslim süresi biten ilanları `CLOSED` yapar.
+- **Mükerrer çalışmaya karşı üç katman (S2):** (1) Süreç içinde zamanlayıcı ikinci kez başlatılırsa mevcut olan döner; iş sabit kimlikle (`replace_existing`), `max_instances=1` ve `coalesce=True` ile kaydedilir. (2) Birden fazla sunucu süreci varsa PostgreSQL **advisory lock** (`pg_try_advisory_xact_lock`) sayesinde aynı anda yalnızca biri çalışır, diğerleri o turu atlar. (3) Satırlar `FOR UPDATE SKIP LOCKED` ve durum koşuluyla işlenir: bir rezervasyon hiçbir koşulda iki kez iade edilmez. Paralel 6 bakım işiyle test edildi.
+- **Satır içi süre aşımı:** Öğrenci yeni rezervasyon yaparken, zamanlayıcının henüz işlemediği kendi süresi dolmuş rezervasyonları aynı işlemde kapatılır; zamanlayıcı gecikmesi öğrenciyi engellemez.
 - Zamanlayıcı en fazla 1 dakika gecikebilir. Bu nedenle QR doğrulaması `expires_at` değerini **ayrıca kontrol eder**. Süresi geçmiş QR, zamanlayıcı henüz çalışmamış olsa bile reddedilir.
 - Tüm zamanlar veritabanında **UTC** saklanır. Arayüz Europe/Istanbul saatine göre gösterir.
 
@@ -636,11 +646,12 @@ sequenceDiagram
 | Kural | Varsayılan | Ayar anahtarı (`system_settings`) |
 |---|---|---|
 | Rezervasyon geçerlilik süresi | 15 dk | `reservation_ttl_minutes` |
-| Aynı anda aktif rezervasyon | 1 | `max_active_reservations` (ayrıca DB kısıtı) |
+| Aynı anda aktif rezervasyon | 1 | `max_active_reservations` (öğrenci satırı kilidiyle uygulanır) |
 | Günlük normal rezervasyon | 2 | `daily_reservation_limit` |
 | No-show kısıtlaması | Son **30 günde 3** mazeretsiz no-show → **7 gün** rezervasyon yasağı | `no_show_window_days`, `no_show_threshold`, `restriction_days` |
 | Günlük askıda öğün | 1 | `daily_suspended_meal_limit` |
-| İndirim oranı | %60 | `discount_rate` |
+| İndirim oranı | %60 | `discount_rate` (ilan anında ilana kopyalanır; sonraki değişiklik eski ilanları etkilemez) |
+| Varsayılan porsiyon ağırlığı | 0,4 kg | `default_portion_weight_kg` (yalnızca görevli ölçüm girmezse; **tahmini** olarak işaretlenir) |
 | QR tek kullanım | Her zaman | (değiştirilemez) |
 
 Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici panelinden **uygulama yeniden başlatılmadan** değiştirilebilir. Her değişiklik işlem kaydına yazılır.
@@ -661,6 +672,7 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | Parolalar | Argon2 ile özetlenir. Düz metin hiçbir yerde saklanmaz veya loglanmaz |
 | Oturum | Kısa ömürlü JWT access token (15 dk, HS256). Frontend'de **yalnızca bellekte** tutulur, `localStorage`'a yazılmaz. Refresh token (7 gün) **httpOnly, Secure, SameSite=Strict** cookie'de, yalnızca `/api/v1/auth` yolunda tutulur. Veritabanında SHA-256 özeti saklanır |
 | Refresh token rotation | Her yenilemede token değişir. **İptal edilmiş bir token tekrar kullanılırsa** (çalınma belirtisi) kullanıcının **tüm oturumları kapatılır**. İstisna: aynı anda açılan iki sekmenin yarışında, 30 saniye içinde döndürülmüş token tekrar gelirse yeni token verilmez ama oturumlar da kapatılmaz |
+| Parola değişikliği | Parola sıfırlanınca tüm oturumlar kapanır; `token_version` sayesinde eski access token'lar da hemen geçersizleşir |
 | Yetki kaynağı | Rol, token'daki bilgiden değil, **her istekte veritabanından** okunur. Askıya alınan, devre dışı bırakılan veya öğrenci kaydı pasifleşen kullanıcı, token süresini beklemeden erişimini kaybeder |
 | Hesap varlığının gizlenmesi | Kayıt isteği her durumda aynı yanıtı verir. Giriş hatasında "kullanıcı yok" ile "parola yanlış" ayırt edilemez; kullanıcı bulunmadığında da parola özeti hesaplanır (zamanlama farkı gizlenir). Hesap durumu (askıda vb.) ancak doğru parola girildiğinde açıklanır |
 | Yetkilendirme | Her uç noktada rol kontrolü. Görevli yalnızca atandığı yemekhane, öğrenci yalnızca kendi kayıtları (IDOR koruması) |
@@ -701,7 +713,7 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | Havuzdaki askıda öğün | `AVAILABLE` birim sayısı | Anlık |
 
 - İstatistikler doğrudan işlem tablolarından, SQL `date_trunc('day' | 'week' | 'month')` ile hesaplanır. Ayrıca tutulan bir özet tablo yoktur, bu nedenle veri tutarsızlığı riski yoktur. Performans gerekirse ileride materialized view eklenebilir.
-- **Önlenen israf bir tahmindir.** Porsiyon ağırlığı görevlinin girdiği veya varsayılan değere dayanır. Raporlarda yöntem ve varsayım açıkça belirtilir.
+- **Önlenen israf bir tahmindir.** Her ilan, ağırlığın **ölçülmüş** mü (görevli girdi) yoksa **tahmini** mi (sistem ayarı, varsayılan 0,4 kg) olduğunu `portion_weight_measured` alanında saklar. Raporlarda ölçülmüş ve tahmini kısımlar ayrı gösterilecek; gerçek ölçüm bulunmayan değerler açıkça "tahmini" olarak etiketlenecektir (S5). Varsayılan değer sabit kodlanmamıştır; yönetici değiştirebilir.
 - Sosyal etki göstergeleri (v1.0 §22) bu metriklerden türetilir: kurtarılan porsiyon, önlenen israf (kg), öğrenci tasarrufu, desteklenen öğrenci sayısı.
 
 ---
@@ -897,18 +909,18 @@ erDiagram
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
 | `student_registry` ✅ | id, student_no, full_name, university_email, is_active, imported_at, updated_at | `student_no` UNIQUE, `university_email` UNIQUE. CSV'den beslenir |
-| `users` ✅ | id, role (`student`/`staff`/`admin`/`sponsor`*), status (`ACTIVE`/`SUSPENDED`/`DISABLED`), email, full_name, registry_id → student_registry, password_hash, email_verified_at, failed_login_attempts, locked_until, last_login_at, created_at, updated_at | `email` UNIQUE, `registry_id` UNIQUE. CHECK `identity_by_role`: öğrencide registry_id dolu, email ve full_name **boş** (ad ve e-posta yalnızca `student_registry`'de tutulur, kişisel veri tekrarlanmaz); diğer rollerde tersi. Öğrenci satırı **yalnızca e-posta doğrulandıktan sonra** oluşturulur. *`sponsor` ilk sürümde kullanılmaz |
-| `email_verifications` ✅ | id, registry_id → student_registry, purpose (`REGISTER`/`PASSWORD_RESET`), code_hash (HMAC), expires_at, attempts, consumed_at, created_at | Hesap henüz olmadığı için öğrenci listesi satırına bağlıdır. INDEX (registry_id, created_at) |
-| `refresh_tokens` ✅ | id, user_id → users, token_hash, expires_at, revoked_at, revoked_reason (`ROTATED`/`LOGOUT`/`REUSE_DETECTED`), created_at | `token_hash` UNIQUE. INDEX (user_id) |
+| `users` ✅ | id, role (`student`/`staff`/`admin`/`sponsor`*), status (`ACTIVE`/`SUSPENDED`/`DISABLED`), email, full_name, registry_id → student_registry, password_hash, email_verified_at, failed_login_attempts, locked_until, last_login_at, **token_version** (S2), created_at, updated_at | `email` UNIQUE, `registry_id` UNIQUE. CHECK `identity_by_role`: öğrencide registry_id dolu, email ve full_name **boş** (ad ve e-posta yalnızca `student_registry`'de tutulur, kişisel veri tekrarlanmaz); diğer rollerde tersi. Öğrenci satırı **yalnızca e-posta doğrulandıktan sonra** oluşturulur. *`sponsor` ilk sürümde kullanılmaz |
+| `email_verifications` ✅ | id, registry_id → student_registry, **user_id → users** (S2), purpose (`REGISTER`/`PASSWORD_RESET`), code_hash (HMAC), expires_at, attempts, consumed_at, created_at | CHECK `exactly_one_subject`: kayıt kodu öğrenci listesine, parola sıfırlama kodu hesaba bağlıdır. INDEX (registry_id, created_at), (user_id, created_at) |
+| `refresh_tokens` ✅ | id, user_id → users, token_hash, expires_at, revoked_at, revoked_reason (`ROTATED`/`LOGOUT`/`REUSE_DETECTED`/`PASSWORD_RESET`), created_at | `token_hash` UNIQUE. INDEX (user_id) |
 
 **Yemekhane ve dinamik rezervasyon**
 
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
-| `cafeterias` | id, name, location, is_active, created_at | `name` UNIQUE |
-| `staff_assignments` | user_id → users, cafeteria_id → cafeterias, created_at | PK (user_id, cafeteria_id) |
-| `meal_listings` | id, cafeteria_id, created_by → users, name, description, allergens, normal_price, discount_rate, discounted_price, total_portions, remaining_portions, portion_weight_kg, pickup_start, pickup_end, status (`ACTIVE`/`SOLD_OUT`/`CLOSED`), created_at, closed_at | CHECK `0 <= remaining_portions <= total_portions`, CHECK `pickup_end > pickup_start`, CHECK fiyat > 0. INDEX (cafeteria_id, status) |
-| `reservations` | id, listing_id → meal_listings, student_id → users, status (`RESERVED`/`PICKED_UP`/`CANCELLED`/`EXPIRED`), normal_price_snapshot, price_snapshot, reserved_at, expires_at, picked_up_at, picked_up_by → users, cancelled_at, cancel_reason (`STUDENT`/`STAFF`/`ADMIN`/`LISTING_CLOSED`), no_show_excused, excused_by → users, excused_at, excuse_note | **Kısmi UNIQUE (student_id) WHERE status='RESERVED'**. INDEX (status, expires_at), INDEX (student_id, reserved_at) |
+| `cafeterias` ✅ | id, name, location, is_active, created_at, updated_at | `name` UNIQUE (büyük/küçük harf duyarsız kontrol). Silinmez, pasifleştirilir |
+| `staff_assignments` ✅ | user_id → users, cafeteria_id → cafeterias, created_at | PK (user_id, cafeteria_id). Yalnızca `staff` rolü atanabilir |
+| `meal_listings` ✅ | id, cafeteria_id, created_by → users, name, description, allergens, normal_price, discount_rate (ilan anındaki ayar), discounted_price (backend hesaplar), total_portions, remaining_portions, portion_weight_kg, **portion_weight_measured**, pickup_start, pickup_end, status (`ACTIVE`/`SOLD_OUT`/`CLOSED`), closed_at, created_at, updated_at | CHECK `0 <= remaining <= total`, `0 < total <= 2000`, `normal_price > 0`, `0 <= discounted_price <= normal_price`, `pickup_end > pickup_start`. INDEX (cafeteria_id, status), (status, pickup_end) |
+| `reservations` ✅ | id, listing_id → meal_listings, student_id → users, status (`RESERVED`/`PICKED_UP`/`CANCELLED`/`EXPIRED`), normal_price_snapshot, price_snapshot, reserved_at, expires_at, picked_up_at, picked_up_by → users, cancelled_at, cancel_reason (`STUDENT`/`STAFF`/`ADMIN`/`LISTING_CLOSED`), created_at, updated_at. *(no_show_excused, excused_by, excused_at, excuse_note: S5)* | CHECK: iptal durumu ⇔ cancel_reason ve cancelled_at dolu; PICKED_UP ⇒ picked_up_at dolu; expires_at > reserved_at. INDEX (status, expires_at), (student_id, reserved_at), (listing_id, status). Tek aktif rezervasyon kısmi index ile değil öğrenci satırı kilidiyle (bkz. §8.3) |
 
 **QR (iki modül için ortak)**
 
@@ -932,7 +944,7 @@ erDiagram
 |---|---|---|
 | `user_restrictions` | id, user_id → users, reason (`NO_SHOW_LIMIT`/`MANUAL`), starts_at, ends_at, created_by → users (NULL = sistem), lifted_by, lifted_at, lift_note | CHECK ends_at > starts_at |
 | `audit_logs` ✅ | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
-| `system_settings` | key (PK), value (JSONB), updated_by → users, updated_at | Varsayılanlar migration ile eklenir (bkz. §10.1) |
+| `system_settings` ✅ | key (PK), value (JSONB), updated_by → users, updated_at | 9 varsayılan değer migration ile eklenir (bkz. §10.1). Her anahtarın tipi ve geçerli aralığı kodda tanımlıdır; geçersiz değer reddedilir |
 
 ### 15.3. Migration Stratejisi
 
@@ -953,9 +965,13 @@ Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bea
 | Sağlık | `GET /health`, `GET /health/db` | Herkes | S0 ✅ |
 | Kimlik | `POST /auth/register` (kodu yeniden göndermek için de kullanılır), `POST /auth/verify-email`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Herkes / giriş yapmış | S1 ✅ |
 | Yönetici – öğrenci listesi | `POST /admin/registry/import?dry_run=&deactivate_missing=` (CSV, en fazla 5 MB, ya hep ya hiç) | Yönetici | S1 ✅ (yalnızca API; arayüz S4) |
-| İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 |
-| Rezervasyon | `POST /reservations`, `GET /reservations/me`, `GET /reservations/{id}/qr`, `POST /reservations/{id}/cancel` | Öğrenci | S2–S3 |
-| Görevli | `POST /staff/listings`, `PATCH /staff/listings/{id}`, `GET /staff/today`, `POST /staff/qr/verify` | Görevli | S2–S3 |
+| İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 ✅ |
+| Rezervasyon | `POST /reservations`, `GET /reservations/me` (aktif + geçmiş + günlük kullanım + sunucu saati), `POST /reservations/{id}/cancel` | Öğrenci | S2 ✅ |
+| Rezervasyon QR | `GET /reservations/{id}/qr` | Öğrenci | S3 |
+| Parola sıfırlama | `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm` | Herkes | S2 ✅ |
+| Görevli | `GET /staff/context`, `GET /staff/listings`, `POST /staff/listings`, `POST /staff/listings/{id}/add-portions`, `POST /staff/listings/{id}/close` | Görevli | S2 ✅ |
+| Görevli – teslimat | `POST /staff/qr/verify` | Görevli | S3 |
+| Yönetici – yemekhane ve ayarlar | `GET/POST /admin/cafeterias`, `PATCH /admin/cafeterias/{id}`, `GET /admin/staff-users`, `GET /admin/cafeterias/{id}/staff`, `PUT/DELETE /admin/cafeterias/{id}/staff/{user_id}`, `GET/PATCH /admin/settings` | Yönetici | S2 ✅ (yalnızca API; arayüz S4) |
 | Askıda Öğün | `POST /support-applications`, `GET /support-applications/me`, `POST /suspended-meals/claim`, `GET /suspended-meals/claims/{id}/qr` | Öğrenci | S4 |
 | Yönetici | `/admin/users`, `/admin/cafeterias`, `/admin/staff-assignments`, `/admin/sponsors`, `/admin/donations`, `/admin/support-applications/{id}/decide`, `/admin/reservations/{id}/excuse`, `/admin/restrictions`, `/admin/settings`, `/admin/audit-logs` | Yönetici | S4–S5 |
 | İstatistik | `GET /admin/stats?cafeteria_id=&period=day\|week\|month&from=&to=` | Yönetici | S5 |
@@ -1122,6 +1138,15 @@ Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesind
 | YDA-12 Sahte veri + seed | ✅ Tamamlandı | 20 sahte öğrenci, 1 yönetici, 1 görevli. Yemekhane tablosu S2'de geleceği için seed'de yemekhane **yok** |
 | YDA-13 Kayıt/giriş arayüzü | ✅ Tamamlandı | Build ve lint temiz, HTTP düzeyinde test edildi. **Tarayıcıda görsel olarak test edilmedi** (bkz. §23.4) |
 | YDA-14 Kimlik testleri | ✅ Tamamlandı | pytest 66/66, Postman 31/31 |
+| YDA-15 Yemekhane/ilan/rezervasyon modelleri | ✅ Tamamlandı | Kısmi unique index yerine öğrenci satırı kilidi (bkz. §8.3) |
+| YDA-16 İlan oluşturma | ✅ Tamamlandı | Saatler TR saati olarak girilir, UTC saklanır |
+| YDA-17 Atomik rezervasyon + limitler | ✅ Tamamlandı | 50 yerine 20 eşzamanlı istekle test edildi (5 porsiyon → tam 5) |
+| YDA-18 İptal + 15 dk süre aşımı işi | ✅ Tamamlandı | Gerçek sunucuda da doğrulandı (§23.5) |
+| YDA-19 Öğrenci ilan/rezervasyon ekranı | ✅ Tamamlandı | Tarayıcıda görsel olarak test edildi |
+| YDA-20 Görevli ilan formu | ✅ Tamamlandı | Porsiyon ekleme ve kapatma da eklendi |
+| YDA-21 Eşzamanlılık ve süre aşımı testleri | ✅ Tamamlandı | 10 tekrarda kararlı |
+| *(S2'ye eklendi)* Parola sıfırlama | ✅ Tamamlandı | Ekip kararıyla S2 kapsamına alındı |
+| *(S2'ye eklendi)* Yemekhane yönetimi + görevli ataması + ayarlar API | ✅ Tamamlandı | Plan S4 idi (YDA-31); görevli ilan girebilsin diye API S2'de yapıldı, **arayüzü S4'te** |
 
 ---
 
@@ -1280,6 +1305,42 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 | B6 | DEÜ öğrenci e-posta uzantısı `ogr.deu.edu.tr` varsayıldı | Yanlışsa gerçek listeyle içe aktarma reddedilir | Üniversiteyle teyit edilmeli; `.env` ile değiştirilebilir |
 | B7 | Starlette'in test istemcisi `httpx` kullanımı için kullanımdan kaldırma uyarısı veriyor | Yalnızca test uyarısı, işlevsel etkisi yok | Kütüphane güncellemesiyle takip edilecek |
 
+> S1'deki B1 (tarayıcıda görsel test yapılmadı) ve B3 (parola sıfırlama yok) S2'de **kapatıldı**.
+
+### 23.5. S2 Test Sonuçları ve Bilinen Sorunlar
+
+| Test | Sonuç |
+|---|---|
+| pytest | **145/145 geçti** (S1'in 66 testi dahil; yaklaşık 21 sn) |
+| – Eşzamanlılık | Son porsiyona 10 öğrenci aynı anda → tam 1 başarılı; 5 porsiyona 20 öğrenci → tam 5; aynı öğrenciden 6 paralel istek → 1 aktif rezervasyon; limit 3 aktif olsa bile paralel isteklerle günlük 2 aşılamıyor; iptal ile zamanlayıcı yarışında porsiyon bir kez iade ediliyor; 6 paralel bakım işi → her rezervasyon bir kez işleniyor. Eşzamanlılık testleri **10 kez** tekrarlandı, hepsi geçti |
+| – Zaman ve gün sınırı | Sahte saatle: limit TR 23:59:59'da dolu, TR 00:00:01'de sıfırlanıyor; UTC gece yarısı (TR 03:00) limiti sıfırlamıyor; 15 dk sınırı 14:59'da geçerli, 15:00'te sona eriyor; erken rezervasyonda süre teslim başlangıcından sayılıyor |
+| – Değişmez kural | Tüm rezervasyon testlerinde `kalan + aktif + teslim = toplam` doğrulanıyor |
+| – Yetki ayrımı | Öğrenci/yönetici görevli uçlarını, görevli/öğrenci yönetici uçlarını kullanamıyor; görevli/yönetici rezervasyon yapamıyor; görevli atanmadığı yemekhanenin ilanını göremiyor (404) |
+| – Parola sıfırlama | 11 test: genel yanıt, eski access/refresh token'ların geçersizleşmesi, kilidin kalkması, görevli sıfırlaması, ortak kod kuralları, amaç ayrımı, zayıf parolanın kodu tüketmemesi |
+| Migration | upgrade → downgrade → upgrade, `alembic check` temiz. Otomatik üretimin kaçırdığı 2 CHECK kısıtı ve varsayılan ayarlar elle eklendi |
+| Postman (Newman) | **45 istek, 79/79 kontrol**; art arda iki kez çalıştırıldı (tekrarlanabilir) |
+| **Tarayıcı (görsel) testi** | Microsoft Edge (headless) + Playwright ile 21 adımlık akış: kayıt, doğrulama, giriş, oturumun yenilemede korunması, rol yönlendirmesi, görevli ilan oluşturma, öğrenci rezervasyonu, geri sayım, iptal, parola sıfırlama ve diğer oturumun kapanması. **21/21 geçti.** Tarayıcı saat dilimi kasıtlı olarak New York yapıldı; arayüz yine Türkiye saatini gösterdi. 19 ekran görüntüsü (mobil 390 px ve masaüstü) tek tek incelendi |
+| Gerçek zamanlayıcı | Çalışan sunucuda, teslim alınmayan bir rezervasyon süresi dolunca APScheduler tarafından otomatik `EXPIRED` yapıldı ve porsiyon iade edildi |
+
+**Görsel testte bulunup düzeltilen kullanılabilirlik sorunları:**
+1. Giriş sayfasında yanlış parola hatası, önceki "hesabınız etkinleştirildi" mesajıyla yan yana görünüyordu.
+2. İptal sonrası başarı mesajı, ekran verisi yenilenmeden gösteriliyordu (kısa süre aktif kart ile "iptal edildi" mesajı birlikte görünüyordu).
+3. Mobilde geri sayım kutusu hizalaması ve "İptal edildi" etiketinin / "Evet, iptal et" butonunun iki satıra bölünmesi.
+
+**Bilinen sorunlar ve sınırlamalar (S2 sonu):**
+
+| # | Konu | Etki | Plan |
+|---|---|---|---|
+| B2 | IP bazlı hız sınırı yok (S1'den) | Dağıtık kaba kuvvet | S6 |
+| B4 | Hesap kilidinin hedefli kötüye kullanımı (S1'den) | 15 dk hizmet engeli; parola sıfırlama kilidi kaldırır | S6 |
+| B5 | Yönetici arayüzü yok; yemekhane, atama ve ayarlar yalnızca API ile | Yönetici Postman/Swagger kullanmalı | S4 |
+| B6 | `ogr.deu.edu.tr` uzantısı varsayım (S1'den) | — | Üniversiteyle teyit |
+| B8 | No-show kısıtlaması (30 günde 3 → 7 gün) henüz yok; `EXPIRED` kayıtları sayılıyor ama yaptırım uygulanmıyor | Sürekli gelmeyen öğrenci şimdilik engellenmiyor | S5 (YDA-35) |
+| B9 | QR teslimat yok; görevli rezervasyonu teslim edildi olarak işaretleyemiyor, bu yüzden tüm rezervasyonlar ya iptal ya süre aşımıyla kapanıyor | S2 tek başına uçtan uca kullanılamaz | S3 |
+| B10 | Anlık güncelleme 30 sn'lik yenileme (polling) ile; görevli ilan açtığında öğrenci en geç 30 sn içinde görür | Küçük gecikme | Kabul edilebilir; push bildirim kapsam dışı (§26) |
+| B11 | Görsel test otomasyonu (Playwright) projeye eklenmedi; tekrar çalıştırılabilir bir frontend testi depoda yok | Gelecek değişikliklerde görsel regresyon elle kontrol edilmeli | Onaylı yığında frontend test aracı yok; eklenmesi ekip kararı |
+| B12 | Seed görevlisinin adı rol adıyla aynı olduğu için üst çubukta "Yemekhane Görevlisi · Yemekhane Görevlisi" yazıyor | Yalnızca örnek veri, kozmetik | Yönetici arayüzüyle (S4) düzenlenebilir |
+
 ---
 
 ## 24. MCP ve Skills Kullanımı
@@ -1291,12 +1352,12 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 - **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
 - **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
 
-### 24.2. Kullanım Durumu (S1 sonu, 07.12.2026)
+### 24.2. Kullanım Durumu (S2 sonu, 07.12.2026)
 
 | Tür | Kullanılan | Açıklama |
 |---|---|---|
-| MCP sunucusu | **Kullanılmadı** | S0 ve S1 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
-| Skill | **Kullanılmadı** | S0 ve S1 boyunca hiçbir Skill çağrılmadı |
+| MCP sunucusu | **Kullanılmadı** | S0–S2 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| Skill | **1 kez çağrıldı, kullanılamadı** | S2'de görsel test için `claude-in-chrome` Skill'i çağrıldı; kullanıcı Chrome eklentisini kurmamayı tercih ettiği için **hiçbir tarayıcı işlemi bu Skill ile yapılmadı**. Görsel test bunun yerine Playwright + Microsoft Edge ile yapıldı (bkz. §25). S0–S1'de Skill kullanılmadı |
 
 Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
 
@@ -1389,6 +1450,10 @@ Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencileri
 | A18 | Kayıt akışı (v2.0 → v2.1) | Kayıtta numara + parola; hesap `PENDING_VERIFICATION` | Kayıtta yalnızca numara; parola kod doğrulanırken belirlenir; hesap yalnızca doğrulamadan sonra oluşur | Başkasının numarasıyla önceden parola belirlenmesini engellemek (S1) |
 | A19 | Durum alanları (v2.0 → v2.1) | PostgreSQL `ENUM` | VARCHAR + CHECK | Migration kolaylığı, aynı bütünlük (S1) |
 | A20 | Öğrenci kişisel verisi (v2.0 → v2.1) | `users` tablosunda e-posta ve ad | Yalnızca `student_registry`'de | Kişisel veri tekrarının önlenmesi (KVKK, S1) |
+| A21 | 15 dk sürenin başlangıcı (v2.2) | Rezervasyon anından | Teslim başlangıcından (teslim bitişini aşmaz) | Erken rezervasyonun teslim başlamadan dolmaması (S2, **onaya sunuldu**) |
+| A22 | Tek aktif rezervasyon (v2.2) | Kısmi unique index | Öğrenci satırı kilidi + ayar | Limit yönetici tarafından değiştirilebilsin (S2) |
+| A23 | Parola sıfırlama (v2.2) | Planda yok | S2'de eklendi | Ekip kararı |
+| A24 | Yemekhane/atama/ayar API'si (v2.2) | S4 | API S2'de, arayüz S4'te | Görevlinin ilan girebilmesi için gerekli |
 
 ## Ek B: v1.0 İçindekiler Eşlemesi
 

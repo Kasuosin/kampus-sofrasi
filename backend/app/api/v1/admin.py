@@ -1,16 +1,30 @@
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, Request, UploadFile
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
 from fastapi.responses import JSONResponse
 
 from app.core.errors import AppError
 from app.deps import AdminUser, DbSession, client_ip
+from app.schemas.meals import (
+    CafeteriaCreate,
+    CafeteriaOut,
+    CafeteriaUpdate,
+    SettingOut,
+    SettingsUpdate,
+    StaffUserOut,
+)
 from app.schemas.registry import ImportResultOut
+from app.services import cafeterias as cafeteria_service
+from app.services import settings as settings_service
 from app.services.registry_import import import_students_csv
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 MAX_CSV_BYTES = 5 * 1024 * 1024
+
+
+# ------------------------------------------------------------------ öğrenci listesi
 
 
 @router.post(
@@ -46,3 +60,92 @@ def import_registry(
     if result.error_count:
         return JSONResponse(status_code=422, content=out.model_dump())
     return out
+
+
+# ------------------------------------------------------------------ yemekhaneler
+
+
+@router.get("/cafeterias", response_model=list[CafeteriaOut])
+def list_cafeterias(db: DbSession, _: AdminUser):
+    return cafeteria_service.list_all(db)
+
+
+@router.post("/cafeterias", status_code=status.HTTP_201_CREATED, response_model=CafeteriaOut)
+def create_cafeteria(body: CafeteriaCreate, request: Request, db: DbSession, admin: AdminUser):
+    return cafeteria_service.create(db, body.name, body.location, admin.id, client_ip(request))
+
+
+@router.patch("/cafeterias/{cafeteria_id}", response_model=CafeteriaOut)
+def update_cafeteria(
+    cafeteria_id: uuid.UUID,
+    body: CafeteriaUpdate,
+    request: Request,
+    db: DbSession,
+    admin: AdminUser,
+):
+    """Ad/konum düzenleme ve pasifleştirme (is_active=false). Yemekhaneler silinmez."""
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("name", "") is None or changes.get("is_active", True) is None:
+        raise AppError(422, "validation_error", "Ad ve aktiflik alanı boş bırakılamaz.")
+    return cafeteria_service.update(db, cafeteria_id, changes, admin.id, client_ip(request))
+
+
+@router.get("/staff-users", response_model=list[StaffUserOut])
+def list_staff_users(db: DbSession, _: AdminUser):
+    return [
+        StaffUserOut(id=u.id, full_name=u.full_name, email=u.email)
+        for u in cafeteria_service.list_staff_users(db)
+    ]
+
+
+@router.get("/cafeterias/{cafeteria_id}/staff", response_model=list[StaffUserOut])
+def cafeteria_staff(cafeteria_id: uuid.UUID, db: DbSession, _: AdminUser):
+    return [
+        StaffUserOut(id=u.id, full_name=u.full_name, email=u.email)
+        for u in cafeteria_service.staff_of(db, cafeteria_id)
+    ]
+
+
+@router.put("/cafeterias/{cafeteria_id}/staff/{user_id}", status_code=204)
+def assign_staff(
+    cafeteria_id: uuid.UUID,
+    user_id: uuid.UUID,
+    request: Request,
+    db: DbSession,
+    admin: AdminUser,
+):
+    cafeteria_service.assign_staff(db, cafeteria_id, user_id, admin.id, client_ip(request))
+    return Response(status_code=204)
+
+
+@router.delete("/cafeterias/{cafeteria_id}/staff/{user_id}", status_code=204)
+def unassign_staff(
+    cafeteria_id: uuid.UUID,
+    user_id: uuid.UUID,
+    request: Request,
+    db: DbSession,
+    admin: AdminUser,
+):
+    cafeteria_service.unassign_staff(db, cafeteria_id, user_id, admin.id, client_ip(request))
+    return Response(status_code=204)
+
+
+# ------------------------------------------------------------------ sistem ayarları
+
+
+def _settings_out(values: dict) -> list[SettingOut]:
+    return [
+        SettingOut(key=k, label=r.label, value=values[k], minimum=r.minimum, maximum=r.maximum)
+        for k, r in settings_service.RULES.items()
+    ]
+
+
+@router.get("/settings", response_model=list[SettingOut])
+def get_settings_(db: DbSession, _: AdminUser):
+    return _settings_out(settings_service.get_all(db))
+
+
+@router.patch("/settings", response_model=list[SettingOut])
+def update_settings(body: SettingsUpdate, request: Request, db: DbSession, admin: AdminUser):
+    values = settings_service.update(db, body.values, admin.id, client_ip(request))
+    return _settings_out(values)

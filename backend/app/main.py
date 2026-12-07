@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -6,14 +7,25 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
+from app.core.scheduler import shutdown_scheduler, start_scheduler
 
 settings = get_settings()
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if settings.scheduler_enabled:
+        start_scheduler()
+    yield
+    shutdown_scheduler()
+
+
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
+    version="0.3.0",
+    lifespan=lifespan,
     # Üretimde API dokümantasyon sayfaları kapatılır
     docs_url="/docs" if settings.debug else None,
     redoc_url=None,

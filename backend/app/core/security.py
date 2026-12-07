@@ -33,7 +33,7 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return _password_hash.verify(password, password_hash)
 
 
-def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, int]:
+def create_access_token(user_id: uuid.UUID, role: str, version: int = 0) -> tuple[str, int]:
     """Kısa ömürlü access token üretir. (token, saniye cinsinden geçerlilik) döner."""
     settings = get_settings()
     now = utcnow()
@@ -42,6 +42,7 @@ def create_access_token(user_id: uuid.UUID, role: str) -> tuple[str, int]:
         "sub": str(user_id),
         "role": role,
         "type": "access",
+        "ver": version,  # users.token_version: parola değişince eski token'lar geçersiz
         "iat": now,
         "exp": now + expires,
         "jti": secrets.token_hex(8),

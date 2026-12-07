@@ -50,6 +50,14 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None:
         raise AppError(401, "invalid_token", "Oturum geçersiz.", _UNAUTHORIZED_HEADERS)
+    if payload.get("ver", 0) != user.token_version:
+        # Parola değiştirildi: bu token'dan önce açılmış tüm oturumlar geçersiz
+        raise AppError(
+            401,
+            "invalid_token",
+            "Oturumunuz sonlandırıldı. Lütfen tekrar giriş yapın.",
+            _UNAUTHORIZED_HEADERS,
+        )
     ensure_user_can_act(user)
     return user
 

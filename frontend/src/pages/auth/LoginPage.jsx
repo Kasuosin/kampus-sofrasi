@@ -14,12 +14,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  // Yönlendirmeyle gelen başarı mesajı, ilk denemeden sonra gizlenir (hata ile yan yana görünmesin)
+  const [showRedirectMessage, setShowRedirectMessage] = useState(true)
 
   if (status === 'authenticated') return <Navigate to={homeForRole(user.role)} replace />
 
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+    setShowRedirectMessage(false)
     setLoading(true)
     try {
       const u = await login(username.trim(), password)
@@ -46,7 +49,7 @@ export default function LoginPage() {
         </>
       }
     >
-      <Alert kind="success">{location.state?.message}</Alert>
+      <Alert kind="success">{showRedirectMessage && location.state?.message}</Alert>
       <Alert>{error}</Alert>
       <form onSubmit={handleSubmit} noValidate>
         <Field
@@ -70,6 +73,11 @@ export default function LoginPage() {
           Giriş yap
         </Button>
       </form>
+      <p className="mt-4 text-center text-sm">
+        <Link to="/parola-sifirla" className="text-brand-600 underline">
+          Parolamı unuttum
+        </Link>
+      </p>
     </AuthLayout>
   )
 }

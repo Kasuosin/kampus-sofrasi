@@ -48,6 +48,8 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Parola değişince artırılır: eski access token'lar süreleri dolmadan geçersizleşir
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
 
     student_record: Mapped[StudentRegistry | None] = relationship(lazy="joined")
 

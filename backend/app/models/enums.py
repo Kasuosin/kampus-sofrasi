@@ -19,9 +19,29 @@ class RevokeReason(StrEnum):
     ROTATED = "ROTATED"  # yenileme sırasında yeni token ile değiştirildi
     LOGOUT = "LOGOUT"
     REUSE_DETECTED = "REUSE_DETECTED"  # iptal edilmiş token tekrar kullanıldı → tüm oturumlar
+    PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - parola değil, iptal nedeni adı
 
 
 class VerificationPurpose(StrEnum):
     REGISTER = "REGISTER"
-    # Gelecek: parola sıfırlama aynı altyapıyı kullanacak
     PASSWORD_RESET = "PASSWORD_RESET"  # noqa: S105 - parola değil, işlem türü adı
+
+
+class ListingStatus(StrEnum):
+    ACTIVE = "ACTIVE"  # rezerve edilebilir porsiyon var
+    SOLD_OUT = "SOLD_OUT"  # kalan 0; iade gelirse tekrar ACTIVE olur
+    CLOSED = "CLOSED"  # teslim süresi bitti veya görevli kapattı
+
+
+class ReservationStatus(StrEnum):
+    RESERVED = "RESERVED"
+    PICKED_UP = "PICKED_UP"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"  # süresi içinde teslim alınmadı (no-show)
+
+
+class CancelReason(StrEnum):
+    STUDENT = "STUDENT"  # günlük limite SAYILIR
+    STAFF = "STAFF"  # sayılmaz
+    ADMIN = "ADMIN"  # sayılmaz
+    LISTING_CLOSED = "LISTING_CLOSED"  # sayılmaz

@@ -9,6 +9,40 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 07.12.2026 – S2: Dinamik yemek rezervasyonu, zamanlayıcı, parola sıfırlama
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | `claude-in-chrome` | **Çağrıldı ama kullanılamadı.** Görsel test için yüklendi; kullanıcı Chrome eklentisini kurmamayı tercih etti. Bu Skill ile **hiçbir tarayıcı işlemi yapılmadı** |
+| Yerleşik araçlar | Read / Write / Edit / Grep | Kod, test, doküman. Read aracı ayrıca ekran görüntülerini (PNG) incelemek için kullanıldı |
+| Yerleşik araçlar | PowerShell | Alembic, pytest (eşzamanlılık testleri 10 tekrar), ruff, oxlint, build, seed, sunucuları başlatma |
+| Tarayıcı otomasyonu | `playwright-core` (geçici klasörde; projeye **eklenmedi**) + Microsoft Edge (bilgisayarda kurulu, headless) | 21 adımlık görsel kabul testi ve 19 ekran görüntüsü |
+| Komut satırı aracı | Newman (`npx`, projeye eklenmedi) | Postman koleksiyonu (iki kez) |
+| Yardımcı betikler (geçici) | Postman koleksiyon üretici, doküman güncelleme betiği, PDF metin koruma denetimi | Tutarlı ve denetlenebilir değişiklik |
+
+**Ekibin verdiği kararlar:** Parola sıfırlama S2'ye eklendi; örnek yemekhane adları; varsayılan porsiyon 0,4 kg ama yönetici ayarı ve "tahmini" etiketi; günlük limit Türkiye saatiyle 00:00'da sıfırlanır.
+
+**YZ'nin önerip uyguladığı (onaya sunulan) kararlar:**
+- 15 dakikanın teslim başlangıcından sayılması (erken rezervasyon teslim başlamadan dolmasın).
+- Tek aktif rezervasyonun kısmi unique index yerine öğrenci satırı kilidiyle uygulanması (limit ayarlanabilsin).
+- Zamanlayıcıda advisory lock ile süreçler arası tekillik.
+- Yemekhane/atama/ayar API'sinin S4 yerine S2'de yapılması (arayüz S4'te).
+
+**Testlerin/incelemenin yakaladığı ve düzeltilen hatalar:**
+- Pydantic'in JSON `true` değerini sessizce `1`'e çevirmesi → ayar şeması katı tiplere çevrildi.
+- Dünden kalan ilan kapatıldığında 500 hatası verecek bir yardımcı fonksiyon (kod incelemesinde fark edildi).
+- API alan adı ile servis alan adı uyuşmazlığı; yanıtlarda ondalık biçim tutarsızlığı (`60` / `60.00`, `0.4` / `0.400`).
+- Alembic otomatik üretiminin kaçırdığı 2 CHECK kısıtı değişikliği.
+- Görsel testte 3 kullanılabilirlik sorunu (bkz. dok. §23.5).
+- YZ'nin kendi test betiği hataları (belirsiz seçici, PowerShell'in `${...}` ifadesini değiştirmesi, Postman ortamında `Intl` olmaması) — uygulama hatası değil, düzeltildi.
+
+**Doğrulama (S2):** pytest 145/145, eşzamanlılık testleri 10/10 tekrar, `alembic check` temiz, Postman 79/79 (iki kez), görsel test 21/21, ruff/oxlint temiz, build başarılı, gerçek sunucuda zamanlayıcının süresi dolan rezervasyonu iptal ettiği gözlendi.
+
+---
+
 ## 07.12.2026 – S1: Backend altyapısı, öğrenci kayıt ve doğrulama
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5

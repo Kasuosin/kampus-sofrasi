@@ -3,11 +3,14 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Spinner from './components/Spinner'
 import { useAuth } from './context/AuthContext'
 import LoginPage from './pages/auth/LoginPage'
+import { PasswordResetConfirmPage, PasswordResetRequestPage } from './pages/auth/PasswordResetPages'
 import RegisterPage from './pages/auth/RegisterPage'
 import VerifyEmailPage from './pages/auth/VerifyEmailPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
-import { AdminHomePage, StaffHomePage, StudentHomePage } from './pages/RoleHomePages'
+import { AdminHomePage } from './pages/RoleHomePages'
+import StaffHomePage from './pages/staff/StaffHomePage'
+import StudentHomePage from './pages/student/StudentHomePage'
 import ProtectedRoute from './routes/ProtectedRoute'
 import { homeForRole } from './utils/roles'
 
@@ -24,6 +27,8 @@ export default function App() {
       <Route path="/giris" element={<LoginPage />} />
       <Route path="/kayit" element={<RegisterPage />} />
       <Route path="/dogrula" element={<VerifyEmailPage />} />
+      <Route path="/parola-sifirla" element={<PasswordResetRequestPage />} />
+      <Route path="/parola-sifirla/dogrula" element={<PasswordResetConfirmPage />} />
       <Route path="/durum" element={<HomePage />} />
 
       <Route element={<ProtectedRoute roles={['student']} />}>

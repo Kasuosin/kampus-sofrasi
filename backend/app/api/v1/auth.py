@@ -8,6 +8,8 @@ from app.models import User
 from app.schemas.auth import (
     LoginRequest,
     MessageResponse,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     RegisterRequest,
     TokenResponse,
     UserOut,
@@ -79,6 +81,36 @@ def verify_email(body: VerifyEmailRequest, request: Request, db: DbSession):
         db, body.student_no, body.code, body.password, client_ip(request)
     )
     return MessageResponse(message="Hesabınız etkinleştirildi. Giriş yapabilirsiniz.")
+
+
+RESET_MESSAGE = (
+    "Bu bilgilere ait etkin bir hesap varsa, kayıtlı e-posta adresinize bir parola sıfırlama kodu "
+    "gönderildi. Öğrenciler için bu adres üniversite e-postanızdır."
+)
+
+
+@router.post(
+    "/password-reset/request", status_code=status.HTTP_202_ACCEPTED, response_model=MessageResponse
+)
+def password_reset_request(
+    body: PasswordResetRequest, request: Request, db: DbSession, mailer: Mailer
+):
+    """Parola sıfırlama kodu ister. Yanıt, hesabın var olup olmamasından bağımsız olarak AYNIDIR."""
+    auth_service.request_password_reset(db, mailer, body.username, client_ip(request))
+    return MessageResponse(message=RESET_MESSAGE)
+
+
+@router.post("/password-reset/confirm", response_model=MessageResponse)
+def password_reset_confirm(
+    body: PasswordResetConfirm, request: Request, db: DbSession, mailer: Mailer
+):
+    """Kodu doğrular ve yeni parolayı belirler. Tüm açık oturumlar sonlandırılır."""
+    auth_service.complete_password_reset(
+        db, mailer, body.username, body.code, body.new_password, client_ip(request)
+    )
+    return MessageResponse(
+        message="Parolanız değiştirildi. Tüm oturumlarınız kapatıldı; yeni parolanızla giriş yapın."
+    )
 
 
 @router.post("/login", response_model=TokenResponse)

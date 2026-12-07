@@ -37,6 +37,7 @@ os.environ["APP_ENV"] = "test"
 os.environ["EMAIL_BACKEND"] = "console"
 os.environ["COOKIE_SECURE"] = "false"  # TestClient http://testserver kullanır
 os.environ["UNIVERSITY_EMAIL_DOMAIN"] = "ogr.deu.edu.tr"
+os.environ["SCHEDULER_ENABLED"] = "false"  # testler bakım işini doğrudan, kontrollü çağırır
 
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -72,6 +73,9 @@ def test_database():
 
 @pytest.fixture(autouse=True)
 def clean_tables():
+    """Her testten önce tüm tabloları boşaltır ve sistem ayarlarını varsayılana döndürür."""
+    from app.services.settings import RULES
+
     with engine.begin() as conn:
         tables = (
             conn.execute(
@@ -89,7 +93,24 @@ def clean_tables():
                     "TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE"
                 )
             )
+        for key, rule in RULES.items():
+            conn.execute(
+                text("INSERT INTO system_settings (key, value) VALUES (:k, CAST(:v AS jsonb))"),
+                {"k": key, "v": str(rule.default)},
+            )
     yield
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    """Servislerin kullandığı saati sabitler. Varsayılan: gerçek zamana yakın, saniyesi sıfır."""
+    from datetime import UTC, datetime
+
+    from tests.factories import FakeClock
+
+    fc = FakeClock(datetime.now(UTC).replace(microsecond=0))
+    monkeypatch.setattr("app.core.time.utcnow", fc)
+    return fc
 
 
 class Outbox:

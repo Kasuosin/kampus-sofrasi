@@ -23,6 +23,16 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class PasswordResetRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=254, description="Öğrenci no veya e-posta")
+
+
+class PasswordResetConfirm(BaseModel):
+    username: str = Field(min_length=1, max_length=254)
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class MessageResponse(BaseModel):
     message: str
 

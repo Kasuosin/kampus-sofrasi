@@ -4,6 +4,7 @@ Kullanım (backend klasöründe, sanal ortam aktifken):
     python -m scripts.seed
 
 - 1 yönetici ve 1 yemekhane görevlisi hesabı oluşturur (varsa dokunmaz).
+- 3 ÖRNEK yemekhane oluşturur ve görevliyi ilkine atar.
 - scripts/sample_students.csv dosyasındaki SAHTE öğrenci listesini içe aktarır.
 Parolalar .env'deki SEED_*_PASSWORD değerlerinden alınır; boşsa rastgele üretilip
 BİR KEZ yazdırılır.
@@ -18,10 +19,15 @@ from sqlalchemy import func, select
 from app.core.config import BACKEND_ENV_FILE, get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
-from app.models import User, UserRole, UserStatus
+from app.models import Cafeteria, StaffAssignment, User, UserRole, UserStatus
 from app.services.registry_import import import_students_csv
 
 SAMPLE_CSV = Path(__file__).with_name("sample_students.csv")
+SAMPLE_CAFETERIAS = [
+    ("Örnek Merkez Yemekhanesi", "Örnek Kampüs – Merkez Bina"),
+    ("Örnek Mühendislik Yemekhanesi", "Örnek Kampüs – Mühendislik"),
+    ("Örnek Sağlık Yerleşkesi Yemekhanesi", "Örnek Sağlık Yerleşkesi"),
+]
 
 
 def _env(name: str) -> str:
@@ -77,13 +83,28 @@ def main() -> None:
             "Sistem Yöneticisi",
             "SEED_ADMIN_PASSWORD",
         )
-        ensure_user(
+        staff = ensure_user(
             db,
             UserRole.STAFF,
             _env("SEED_STAFF_EMAIL") or "gorevli@example.edu.tr",
             "Yemekhane Görevlisi",
             "SEED_STAFF_PASSWORD",
         )
+        # ÖRNEK yemekhaneler: gerçek DEÜ yemekhane adları henüz kesinleşmedi
+        first = None
+        for name, location in SAMPLE_CAFETERIAS:
+            cafe = db.scalar(select(Cafeteria).where(Cafeteria.name == name))
+            if cafe is None:
+                cafe = Cafeteria(name=name, location=location)
+                db.add(cafe)
+                db.flush()
+                print(f"+ yemekhane {name}")
+            first = first or cafe
+        if db.get(StaffAssignment, (staff.id, first.id)) is None:
+            db.add(StaffAssignment(user_id=staff.id, cafeteria_id=first.id))
+            print(f"+ {staff.email} → {first.name} ataması")
+        db.commit()
+
         result = import_students_csv(
             db,
             SAMPLE_CSV.read_bytes(),

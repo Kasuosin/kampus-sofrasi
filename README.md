@@ -50,10 +50,14 @@ npm run dev                                  # http://localhost:5173
 | Kullanıcı | Giriş | Parola |
 |---|---|---|
 | Yönetici | `admin@example.edu.tr` | `backend/.env` → `SEED_ADMIN_PASSWORD` (boşsa seed betiği rastgele üretip bir kez yazdırır) |
-| Görevli | `gorevli@example.edu.tr` | `backend/.env` → `SEED_STAFF_PASSWORD` |
+| Görevli | `gorevli@example.edu.tr` (seed ile "Örnek Merkez Yemekhanesi"ne atanır) | `backend/.env` → `SEED_STAFF_PASSWORD` |
 | Öğrenci | Önce http://localhost:5173/kayit üzerinden kayıt olun (ör. `9990000001`) | Doğrulama kodu **backend konsoluna** yazılır (`EMAIL_BACKEND=console`) |
 
-Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır ve **tamamen sahtedir**. `9990000020` pasif öğrencidir; kayıt olamaz.
+Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır ve **tamamen sahtedir**. `9990000020` pasif öğrencidir; kayıt olamaz. Yemekhane adları da **örnektir** (gerçek DEÜ yemekhane adları kesinleşmedi).
+
+**Deneme akışı:** Görevli olarak giriş yapıp kalan porsiyon ilanı açın → başka bir tarayıcı/gizli pencerede öğrenci olarak giriş yapıp rezerve edin. Parolasını unutan kullanıcı giriş sayfasındaki "Parolamı unuttum" bağlantısını kullanır (kod yine backend konsoluna yazılır).
+
+**Zamanlayıcı:** Backend başlarken APScheduler da başlar (her 60 sn: süresi dolan rezervasyonları iptal eder, teslim süresi biten ilanları kapatır). Kapatmak için `SCHEDULER_ENABLED=false`.
 
 ## Doğrulama
 
@@ -68,11 +72,12 @@ npm run dev                                  # http://localhost:5173
 | http://localhost:5173/durum | Backend ve PostgreSQL "Çalışıyor" |
 | http://127.0.0.1:8000/docs | API dokümantasyonu (yalnızca `DEBUG=true`) |
 
-**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın. `adminPassword` değerini **dosyaya yazmayın**, Postman'da yerel olarak girin. Komut satırından:
+**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın. Parolaları (`adminPassword`, `staffPassword`, `studentPassword`) **dosyaya yazmayın**, Postman'da yerel olarak girin. `studentUsername` için önceden kayıt olmuş bir sahte öğrenci kullanın. Koleksiyon tekrar çalıştırılabilir: günlük limiti test başında geçici olarak 10'a çıkarır, sonunda 2'ye geri alır. Komut satırından:
 
 ```bash
-npx newman run postman/YemekDayanisma.postman_collection.json \
-  -e postman/local.postman_environment.json --env-var adminPassword=<parola> --working-dir .
+npx newman run postman/YemekDayanisma.postman_collection.json -e postman/local.postman_environment.json \
+  --env-var adminPassword=<...> --env-var staffPassword=<...> \
+  --env-var studentUsername=<öğrenci no> --env-var studentPassword=<...> --working-dir .
 ```
 
 ## Proje Yapısı

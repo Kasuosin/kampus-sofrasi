@@ -68,6 +68,29 @@ def verification_email(code: str, minutes: int) -> tuple[str, str]:
     return subject, body
 
 
+def password_reset_email(code: str, minutes: int) -> tuple[str, str]:
+    subject = "Yemek Dayanışma – Parola sıfırlama kodunuz"
+    body = (
+        "Merhaba,\n\n"
+        f"Parolanızı sıfırlamak için doğrulama kodunuz: {code}\n\n"
+        f"Kod {minutes} dakika geçerlidir ve yalnızca bir kez kullanılabilir.\n"
+        "Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın; parolanız değişmez.\n\n"
+        "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – Dokuz Eylül Üniversitesi"
+    )
+    return subject, body
+
+
+def password_changed_email() -> tuple[str, str]:
+    subject = "Yemek Dayanışma – Parolanız değiştirildi"
+    body = (
+        "Merhaba,\n\n"
+        "Hesabınızın parolası az önce değiştirildi ve tüm açık oturumlarınız sonlandırıldı.\n"
+        "Bu işlemi siz yapmadıysanız hemen yönetimle iletişime geçin.\n\n"
+        "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – Dokuz Eylül Üniversitesi"
+    )
+    return subject, body
+
+
 def already_registered_email() -> tuple[str, str]:
     subject = "Yemek Dayanışma – Hesabınız zaten mevcut"
     body = (
