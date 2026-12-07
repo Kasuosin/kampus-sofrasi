@@ -1,0 +1,1351 @@
+# Dinamik Yemek İsrafı ve Askıda Öğün Ağı
+
+> İsraf edilen her öğün, bir öğrencinin ulaşamadığı fırsattır. Teknolojiyle yemeği kurtar, dayanışmayı büyüt.
+
+<p align="center">
+Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
+</p>
+
+| Doküman bilgisi | |
+|---|---|
+| Sürüm | **v2.0** (S0 sprinti sonu) |
+| Durum | Taslak – ekip onayına açık |
+| Son güncelleme | 07.12.2026 |
+| Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
+| Uygulama alanı | Dokuz Eylül Üniversitesi (DEÜ) |
+
+### Bu doküman nasıl okunmalı?
+
+- §1–§7 PDF'teki (v1.0) orijinal metni **aynen** korur. v1.0 PDF, §7.5'in ortasında kesildiği için §7.5'in devamı ve §8 sonrası v2.0'da yazılmıştır.
+- v1.0'daki bir bilgi değiştiyse orijinal metin silinmez. Hemen altına **"Güncelleme (v2.0)"** notu eklenir. Tüm değişikliklerin listesi [Ek A](#ek-a-v10--v20-değişiklik-kaydı)'dadır.
+- **⚠️ VARSAYIM** etiketi taşıyan bilgiler (ekip, proje lideri, tarihler, maliyetler) **kesinleşmemiştir**. Kesinleştiğinde güncellenecektir.
+
+---
+
+## İçindekiler
+
+1. [Proje Hakkında (Başlık ve Amaç)](#1-proje-hakkında)
+2. [Çözülen Kamu Sorunu ve Çözüm Yaklaşımı](#2-çözülen-kamu-sorunu-ve-çözüm-yaklaşımı)
+3. [Projenin Amacı, Kapsamı ve Hedefleri](#3-projenin-amacı-kapsamı-ve-hedefleri)
+4. [Sistem Genel Bakışı](#4-sistem-genel-bakışı)
+5. [Kullanıcı Rolleri ve Yetkiler](#5-kullanıcı-rolleri-ve-yetkiler)
+6. [Öğrenci Kimlik Doğrulama Sistemi](#6-öğrenci-kimlik-doğrulama-sistemi)
+7. [Dinamik Yemek Rezervasyon Sistemi](#7-dinamik-yemek-rezervasyon-sistemi)
+8. [QR Kod ve Rezervasyon Akışı](#8-qr-kod-ve-rezervasyon-akışı)
+9. [Askıda Öğün Sistemi](#9-askıda-öğün-sistemi)
+10. [Güvenlik ve Suistimal Önleme](#10-güvenlik-ve-suistimal-önleme)
+11. [İstatistik ve Raporlama](#11-istatistik-ve-raporlama)
+12. [Temel Kullanım Senaryoları](#12-temel-kullanım-senaryoları)
+13. [Kullanılan Teknolojiler](#13-kullanılan-teknolojiler)
+14. [Sistem Mimarisi](#14-sistem-mimarisi)
+15. [Veritabanı Tasarımı](#15-veritabanı-tasarımı)
+16. [API Tasarımı (Taslak)](#16-api-tasarımı-taslak)
+17. [Ekip Görev Dağılımı](#17-ekip-görev-dağılımı)
+18. [Proje Liderinin Sorumlulukları](#18-proje-liderinin-sorumlulukları)
+19. [Jira Sprint Planı](#19-jira-sprint-planı)
+20. [Zaman Çizelgesi](#20-zaman-çizelgesi)
+21. [Tahmini Maliyetler](#21-tahmini-maliyetler)
+22. [Kazanç ve Sürdürülebilirlik Modeli](#22-kazanç-ve-sürdürülebilirlik-modeli)
+23. [Test ve Kalite Güvence Süreci](#23-test-ve-kalite-güvence-süreci)
+24. [MCP ve Skills Kullanımı](#24-mcp-ve-skills-kullanımı)
+25. [Yapay Zekâ Destekli Geliştirme Süreci](#25-yapay-zekâ-destekli-geliştirme-süreci)
+26. [Kapsam Dışı Konular ve Gelecek Sürümler](#26-kapsam-dışı-konular-ve-gelecek-sürümler)
+27. [Sonuç](#27-sonuç)
+- [Ek A: v1.0 → v2.0 Değişiklik Kaydı](#ek-a-v10--v20-değişiklik-kaydı)
+- [Ek B: v1.0 İçindekiler Eşlemesi](#ek-b-v10-içindekiler-eşlemesi)
+
+---
+
+## 1. Proje Hakkında
+
+### 1.1. Proje Adı
+
+Kampüs ve Şehir İçi Dinamik Yemek İsrafı & Askıda Öğün Ağı
+
+> **Güncelleme (v2.0):** Proje adı **"Dinamik Yemek İsrafı ve Askıda Öğün Ağı"** olarak kesinleşmiştir. İlk sürümün kapsamı DEÜ yemekhaneleridir. "Şehir içi" işletmeler gelecek sürümlere bırakılmıştır (bkz. §26).
+
+### 1.2. Proje Tanımı
+
+Bu proje, üniversite yemekhanelerinde ve kampüs çevresindeki anlaşmalı yemek tesislerinde gün sonunda tüketilmeyen yemeklerin çöpe gitmesini önlemeyi ve ekonomik zorluk yaşayan öğrencilerin uygun fiyatlı veya ücretsiz yemeklere erişmesini sağlamayı amaçlayan dijital bir sosyal fayda platformudur.
+
+Projenin ilk uygulama alanı Dokuz Eylül Üniversitesi olarak belirlenmiştir.
+
+Platform, iki temel sistemi bir araya getirir:
+
+1. **Dinamik Yemek İsrafı Önleme:** Gün sonunda artan yemeklerin indirimli fiyatlarla öğrencilere sunulması.
+2. **Askıda Öğün:** Öğrencilerin, destekçilerin ve sponsorların ihtiyaç sahibi öğrenciler için ücretsiz yemek hakkı oluşturabilmesi.
+
+Platform klasik bir stok takip sistemi değildir. Temel amacı, gerçek zamanlı yemek arzını öğrencilerle buluşturmak ve sosyal dayanışmayı dijital ortamda sürdürülebilir hale getirmektir.
+
+> **Güncelleme (v2.0):** İlk sürümde kapsam **DEÜ yemekhaneleri** ile sınırlıdır. Kampüs çevresindeki anlaşmalı tesisler kapsam dışıdır. Askıda Öğün desteği ilk sürümde yalnızca **sponsor ve destekçi bağışlarıyla** oluşur. Bağışları yönetici sisteme girer (bkz. §9). Öğrencilerin bağış yapması, ödeme altyapısı gerektirdiği için gelecek sürüme bırakılmıştır.
+
+### 1.3. Projenin Temel Felsefesi
+
+- İsraf edilmek üzere olan yemekleri değerlendirmek.
+- Ekonomik zorluk yaşayan öğrencilere destek olmak.
+- Öğrenciler arasında dayanışmayı artırmak.
+- Yemekhanelerin fazla yemeklerini daha verimli yönetmesini sağlamak.
+- Gıda israfına ilişkin ölçülebilir veriler oluşturmak.
+- Üniversite ve özel sektör arasında sosyal sorumluluk iş birlikleri geliştirmek.
+
+### 1.4. Hedef Kitle
+
+- Dokuz Eylül Üniversitesi öğrencileri
+- Üniversite yemekhaneleri
+- Kampüs çevresindeki anlaşmalı yemek işletmeleri
+- Yemekhane görevlileri
+- Üniversite yönetimi
+- Kurumsal sponsorlar
+- Sosyal sorumluluk kuruluşları
+
+> **Güncelleme (v2.0):** İlk sürümde **sisteme giriş yapan** kullanıcılar öğrenciler, yemekhane görevlileri ve yöneticilerdir. Kurumsal sponsorlar ve sosyal sorumluluk kuruluşları hedef kitlede kalır, ancak sisteme giriş yapmazlar. Katkıları yönetici tarafından kaydedilir ve onlara rapor olarak sunulur. Kampüs çevresindeki anlaşmalı işletmeler gelecek sürümün hedef kitlesidir.
+
+---
+
+## 2. Çözülen Kamu Sorunu ve Çözüm Yaklaşımı
+
+### 2.0. Kamu Sorunu Olarak Çerçeveleme (v2.0)
+
+Bu proje iki **kamusal** sorunun kesişimine odaklanır:
+
+1. **Gıda israfı:** Kamu kaynağıyla (üniversite bütçesi ve öğrenci katkısı) üretilen yemeğin tüketilmeden imha edilmesi kaynak, çevre ve ekonomi açısından kayıptır. Birleşmiş Milletler Sürdürülebilir Kalkınma Amacı **12.3**, 2030'a kadar perakende ve tüketici düzeyinde kişi başı gıda israfının yarıya indirilmesini hedefler. Türkiye'de Tarım ve Orman Bakanlığı da gıda kaybı ve israfını azaltmaya yönelik ulusal bir kampanya yürütmektedir ("Gıdanı Koru").
+2. **Öğrencilerin beslenmeye erişimi:** Ekonomik zorluk yaşayan öğrenciler düzenli ve dengeli beslenmekte güçlük çekebilir. Bu, akademik başarıyı ve sağlığı doğrudan etkileyen bir sosyal eşitlik sorunudur (BM SKA **2 – Açlığa Son**).
+
+> 📌 **Kaynak notu:** Genel gıda israfı verileri için FAO ve UNEP *Food Waste Index Report* yayınları kaynak gösterilecektir. Teslimden önce güncel sürümleri ve rakamları **ekip tarafından doğrulanıp** kaynakçaya eklenmelidir. Bu dokümanda doğrulanmamış rakam kullanılmamıştır. DEÜ'ye özgü israf verisi bulunmamaktadır. Bu verinin üretilmesi projenin çıktılarından biridir (bkz. §11).
+
+Proje bu nedenle klasik bir bilgi veya stok takip sistemi değildir. Ölçülebilir bir kamu yararı (kurtarılan porsiyon, önlenen israf, desteklenen öğrenci) üreten bir **sosyal etki platformudur**.
+
+### 2.1. Problem Tanımı
+
+Üniversite yemekhanelerinde günlük yemek üretimi yapılırken tüketim miktarı her zaman kesin olarak tahmin edilememektedir.
+
+Bunun sonucunda gün sonunda tüketilmeyen yemekler kalabilmektedir.
+
+Aynı zamanda ekonomik zorluk yaşayan öğrenciler, günlük yemek ihtiyaçlarını karşılamakta güçlük çekebilmektedir.
+
+Bu iki problem birbiriyle doğrudan bağlantılı olmasına rağmen aralarında etkili bir dijital iletişim mekanizması bulunmamaktadır.
+
+### 2.2. Mevcut Problemler
+
+- Yemekhanelerde fazla yemek oluşması.
+- Tüketilmeyen yemeklerin değerlendirilmeden imha edilmesi.
+- Öğrencilerin uygun fiyatlı yemeğe erişimde zorlanması.
+- Yemek fazlası ile yemek ihtiyacının buluşturulamaması.
+- Askıda yemek uygulamalarının yeterince yaygın olmaması.
+- Yemekhanelerdeki yemek fazlasına ilişkin düzenli veri tutulmaması.
+- Öğrencilerin yemek fırsatlarından zamanında haberdar olamaması.
+
+### 2.3. Önerilen Çözüm (Çözüm Yaklaşımı)
+
+Yemekhane görevlileri kapanıştan yaklaşık bir saat önce kalan porsiyon miktarını sisteme girer.
+
+Sistem, bu bilgiyi uygun öğrencilere gerçek zamanlı olarak iletir.
+
+Öğrenciler uygulamadan yemekleri görüntüler, indirimli fiyat üzerinden rezervasyon yapar ve QR kod aracılığıyla teslim alır.
+
+Buna ek olarak Askıda Öğün sistemi sayesinde destekçiler, ekonomik zorluk yaşayan öğrencilerin ücretsiz yemek ihtiyaçlarına katkıda bulunabilir.
+
+> **Güncelleme (v2.0): Çözüm yaklaşımının temel ilkeleri**
+>
+> | İlke | Açıklama |
+> |---|---|
+> | Tahmin değil, anlık arz | Sistem stok tahmini yapmaz. Görevlinin o an girdiği **gerçek kalan porsiyon** verisiyle çalışır. |
+> | Sürtünmesiz erişim | Doğrulanmış öğrenci birkaç dokunuşla rezervasyon yapar. Teslimat QR ile birkaç saniye sürer. |
+> | Adil dağıtım | Tek aktif rezervasyon, günlük limit, 15 dakikalık süre ve no-show kısıtlaması sayesinde porsiyonlar ihtiyaç sahiplerine dağılır. |
+> | Onurlu destek | Askıda Öğün kullanan öğrencinin kimliği ve başvuru gerekçesi yalnızca yöneticiye görünür. |
+> | Ölçülebilir etki | Her porsiyonun yolculuğu (ilan → rezervasyon → teslim veya süre aşımı) kaydedilir. Önlenen israf raporlanır. |
+> | Ödeme kapsam dışı | İlk sürümde para tahsilatı yapılmaz. Sistem yalnızca rezervasyon ve teslimat akışını yönetir (bkz. §7.2). |
+>
+> "Gerçek zamanlı iletme" ilk sürümde **anlık güncellenen ilan listesi** ile sağlanır. Push bildirim gelecek sürüme bırakılmıştır (bkz. §26).
+
+---
+
+## 3. Projenin Amacı, Kapsamı ve Hedefleri
+
+### 3.1. Temel Amaçlar
+
+- Gıda israfını azaltmak.
+- Öğrencilerin yemek maliyetlerini düşürmek.
+- Ücretsiz yemek desteğini yaygınlaştırmak.
+- Yemekhanelerdeki fazla yemekleri değerlendirmek.
+- Dijital sosyal dayanışma ağı oluşturmak.
+- Üniversite genelinde ölçülebilir bir sosyal fayda sistemi kurmak.
+
+### 3.2. Ölçülebilir Hedefler
+
+Proje kapsamında aşağıdaki hedefler takip edilecektir:
+
+- Kurtarılan yemek porsiyonu sayısını artırmak.
+- Rezervasyonların teslimata dönüşme oranını yükseltmek.
+- Teslim alınmayan rezervasyonları azaltmak.
+- Askıda öğün kullanımını yaygınlaştırmak.
+- Yemekhanelerin günlük yemek fazlasını analiz etmek.
+- Öğrenci memnuniyetini artırmak.
+- Sponsor katkılarını ölçülebilir hale getirmek.
+
+### 3.3. Kapsam (v2.0)
+
+| İlk sürümde KAPSAM İÇİ | İlk sürümde KAPSAM DIŞI (bkz. §26) |
+|---|---|
+| CSV öğrenci listesi + üniversite e-postası ile doğrulama | Üniversite SSO/OBS entegrasyonu |
+| Görevlinin kalan porsiyon girişi (birden fazla DEÜ yemekhanesi) | Kampüs dışı anlaşmalı işletmeler |
+| %60 indirimli, 15 dk geçerli rezervasyon | Ödeme alma / ödeme entegrasyonu |
+| Tek kullanımlık QR ile teslimat | Push bildirim, SMS |
+| Askıda Öğün: bağış havuzu, başvuru-onay, ücretsiz öğün | Sponsorların kendi paneli, öğrenci bağışı |
+| No-show ve suistimal önleme | Harita ile yemek keşfi |
+| Yönetici ve yemekhane görevlisi panelleri | Native mobil uygulama |
+| İstatistik ve raporlama (gün/hafta/ay) | Yemek görseli yükleme |
+
+---
+
+## 4. Sistem Genel Bakışı
+
+Platformun iki temel yemek erişim mekanizması vardır.
+
+### 4.1. Dinamik Yemek İsrafı Önleme
+
+Çalışma akışı:
+
+1. Yemekhane görevlisi kalan porsiyonları belirler.
+2. Görevli yemek bilgilerini sisteme girer.
+3. Sistem ilanı aktif hale getirir.
+4. Uygun öğrencilere bildirim gönderilir.
+5. Öğrenciler yemekleri listeden veya haritadan görüntüler.
+6. Öğrenci indirimli yemek için rezervasyon oluşturur.
+7. Sistem rezervasyonu geçici olarak ayırır.
+8. Öğrenci QR kod alır.
+9. Yemekhane görevlisi QR kodu doğrular.
+10. Yemek öğrenciye teslim edilir.
+
+Varsayılan indirim oranı %60 olarak belirlenmiştir.
+
+> **Güncelleme (v2.0):**
+> - Adım 4: İlk sürümde push bildirim yoktur. İlan, öğrenci ana ekranındaki listede anında görünür.
+> - Adım 5: İlk sürümde harita yoktur, yalnızca liste görünümü vardır.
+> - Adım 7: Ayırma süresi **15 dakikadır**. Teslim alınmazsa rezervasyon otomatik iptal edilir ve porsiyon tekrar rezervasyona açılır.
+> - Adım 10: Teslimatta para tahsil edilmez (bkz. §7.2).
+
+### 4.2. Askıda Öğün
+
+Çalışma akışı:
+
+1. Öğrenci, destekçi veya sponsor öğün desteği oluşturur.
+2. Desteklenen öğün askıda öğün havuzuna eklenir.
+3. Öğrenciler kullanılabilir ücretsiz öğün haklarını görüntüler.
+4. Öğrenci uygun bir öğün hakkını talep eder.
+5. Sistem öğünü öğrenciye tahsis eder.
+6. Öğrenci QR kod alır.
+7. Yemekhane görevlisi QR kodu doğrular.
+8. Öğün ücretsiz olarak teslim edilir.
+
+> **Güncelleme (v2.0):**
+> - Adım 1: Desteği **yalnızca yönetici**, sponsor veya destekçi adına sisteme girer. Öğrenci bağışı ilk sürümde yoktur.
+> - Adım 3 öncesi: Öğrenci Askıda Öğün'den yararlanmak için **başvuru yapar** ve **yönetici onayı** alır (bkz. §9.3).
+> - Adım 4: Bir öğrenci günde en fazla **1** askıda öğün talep edebilir.
+
+### 4.3. İki Sistemin Temel Farkı
+
+| Özellik | Dinamik Yemek | Askıda Öğün |
+|---|---|---|
+| Amaç | Gıda israfını azaltmak | Sosyal destek sağlamak |
+| Yemek kaynağı | Gün sonunda kalan yemek | Bağış ve sponsor desteği |
+| Ücret | İndirimli | Ücretsiz |
+| Zaman | Belirli teslim aralığı | Daha esnek |
+| Rezervasyon | Kısa süreli | Tahsis ve kullanım kurallı |
+| Hedef | Yemek fazlasını değerlendirmek | Öğrenciye ücretsiz yemek sağlamak |
+
+Bu iki modül aynı kullanıcı, bildirim ve QR altyapısını kullanabilir ancak stok, ödeme ve hak tahsisi kuralları ayrı tutulmalıdır.
+
+> **Güncelleme (v2.0):** İki modül **aynı kullanıcı ve QR altyapısını** kullanır. Stokları birbirinden tamamen bağımsızdır: askıda öğünler kapanış porsiyonlarından düşülmez. "Daha esnek" zaman ifadesi şöyle netleştirilmiştir: askıda öğün yemekhanenin normal servis saatleri içinde talep edilebilir. Talepten sonra QR kod **15 dakika** geçerlidir.
+
+---
+
+## 5. Kullanıcı Rolleri ve Yetkiler
+
+Sistemde dört temel kullanıcı rolü bulunacaktır.
+
+> **Güncelleme (v2.0):** İlk sürümde **üç giriş yapan rol** vardır: öğrenci, yemekhane görevlisi ve yönetici. Sponsor/destekçi giriş yapmayan bir kayıt olarak tutulur. Veritabanı, ileride sponsor paneli eklenebilecek şekilde tasarlanmıştır (bkz. §5.4 ve §15).
+
+### 5.1. Öğrenci
+
+Platformun temel kullanıcı grubudur.
+
+Yetkileri:
+
+- Öğrenci hesabıyla giriş yapmak.
+- Yemekleri görüntülemek.
+- İndirimli yemek rezerve etmek.
+- Rezervasyon iptal etmek.
+- QR kod görüntülemek.
+- Askıda öğün talep etmek.
+- Rezervasyon geçmişini incelemek.
+- Bildirim almak.
+- Geri bildirim bırakmak.
+- Profil ayarlarını yönetmek.
+
+> **Güncelleme (v2.0):** Öğrenci ek olarak **Askıda Öğün başvurusu** yapabilir ve başvurusunun durumunu görebilir. "Bildirim almak" ve "geri bildirim bırakmak" ilk sürümde kapsam dışıdır.
+
+### 5.2. Yemekhane Görevlisi
+
+Yemek ilanlarını ve teslimat süreçlerini yönetir.
+
+Yetkileri:
+
+- Yemek ilanı oluşturmak.
+- Porsiyon sayısı girmek.
+- Fiyat bilgisi girmek.
+- Teslim alma saatlerini belirlemek.
+- Rezervasyonları görüntülemek.
+- QR kod doğrulamak.
+- Teslimat işlemini tamamlamak.
+- Günlük işlem geçmişini görüntülemek.
+
+Görevli yalnızca yetkilendirildiği yemekhane üzerinde işlem yapabilmelidir.
+
+> **Güncelleme (v2.0):** Görevli, panelindeki **kamera tabanlı QR okuyucu** ile hem indirimli rezervasyon hem de askıda öğün QR'larını okutur. Görevlinin ekranında öğrencinin kimlik bilgileri ve askıda öğün hak sahipliği gösterilmez. Yalnızca "teslim edilebilir / reddedildi (neden)" bilgisi ve teslim edilecek yemek görünür (bkz. §10.4).
+
+### 5.3. Sistem Yöneticisi
+
+Platformun genel yönetiminden sorumludur.
+
+Yetkileri:
+
+- Öğrenci hesaplarını yönetmek.
+- Görevli hesaplarını yönetmek.
+- Yemekhaneleri yönetmek.
+- Sponsor hesaplarını yönetmek.
+- Rezervasyonları incelemek.
+- Askıda öğün hareketlerini takip etmek.
+- Kullanıcı yaptırımlarını yönetmek.
+- İstatistikleri görüntülemek.
+- Sistem ayarlarını düzenlemek.
+- İşlem kayıtlarını incelemek.
+
+> **Güncelleme (v2.0):** Yönetici ek olarak şunları yapar:
+> - Öğrenci listesini **CSV olarak içe aktarır**.
+> - **Sponsor bağışlarını sisteme girer**.
+> - **Askıda Öğün başvurularını onaylar veya reddeder**.
+> - Hatalı **no-show kayıtlarını düzeltir**.
+> - **Suistimal limitlerini** değiştirir.
+>
+> "Sponsor hesaplarını yönetmek" ilk sürümde "sponsor kayıtlarını yönetmek" anlamına gelir, çünkü sponsorlar giriş yapmaz.
+
+### 5.4. Sponsor / Destekçi
+
+Öğrencilerin ücretsiz yemek erişimini destekler.
+
+Yetkileri:
+
+- Askıda öğün desteği oluşturmak.
+- Destek miktarını belirlemek.
+- Bağış geçmişini görüntülemek.
+- Desteklenen öğün sayısını takip etmek.
+- Kurumsal katkı raporlarını görüntülemek.
+
+Sponsor hesabı öğrenci hesabından ayrı bir hesap türü olmalıdır.
+
+> **Güncelleme (v2.0):** İlk sürümde sponsorlar **sisteme giriş yapmaz**. Yukarıdaki işlemleri sponsor adına **yönetici** yapar: bağışı ve destek miktarını girer, sponsor bazlı katkı raporunu alır. Genişletilebilirlik için `sponsors` tablosunda boş bırakılabilen bir `user_id` alanı ve kullanıcı rol listesinde ayrılmış bir `sponsor` değeri bulunur. Sponsor paneli eklendiğinde mevcut veriler taşınmadan kullanılabilir.
+
+### 5.5. Paneller (v2.0)
+
+| Panel | Kullanıcı | Ana ekranlar |
+|---|---|---|
+| Öğrenci arayüzü | Öğrenci | Aktif ilanlar, rezervasyon ve QR, askıda öğün başvurusu ve talebi, geçmiş |
+| Yemekhane paneli | Görevli | İlan oluşturma, QR okuyucu, günlük ilan/rezervasyon/teslimat takibi |
+| Yönetim paneli | Yönetici | Kullanıcılar, CSV içe aktarma, yemekhaneler ve görevli ataması, sponsor ve bağışlar, başvurular, no-show düzeltme, limitler, istatistikler, işlem kayıtları |
+
+---
+
+## 6. Öğrenci Kimlik Doğrulama Sistemi
+
+### 6.1. Amaç
+
+Platform yalnızca doğrulanmış üniversite öğrencilerinin yemek rezervasyonu yapabilmesine izin vermelidir.
+
+### 6.2. Giriş Sistemi
+
+Öğrenciler sisteme öğrenci numarası ve güvenli kimlik doğrulama bilgileriyle giriş yapmalıdır.
+
+Temel kurallar:
+
+- Her öğrenci numarası benzersiz olmalıdır.
+- Öğrenci hesabı doğrulanmadan rezervasyon yapılamamalıdır.
+- Her öğrencinin kendisine ait profili bulunmalıdır.
+- Yetkisiz kullanıcıların öğrenci işlemlerine erişmesi engellenmelidir.
+- Öğrenci numarası diğer kullanıcılara gösterilmemelidir.
+
+### 6.3. Doğrulama Yöntemleri
+
+Değerlendirilebilecek yöntemler:
+
+1. Üniversitenin resmi kimlik doğrulama servisi.
+2. Üniversite tarafından sağlanan öğrenci listesi.
+3. Üniversite e-posta adresi doğrulaması.
+4. Yetkili yönetici tarafından öğrenci hesabı onayı.
+
+**Önemli:** Öğrenci numarası tek başına gerçek öğrenci statüsünü kanıtlamaz. Üniversiteyle doğrulama entegrasyonu yapılmadan sistemde tam doğrulama sağlandığı iddia edilmemelidir.
+
+> **Güncelleme (v2.0): Seçilen yöntem, 2 ve 3 numaralı yöntemlerin birlikte kullanılmasıdır.**
+>
+> 1. Yönetici, üniversitenin sağladığı öğrenci listesini **CSV** olarak içe aktarır (`student_registry` tablosu).
+> 2. Öğrenci **öğrenci numarası** ve parolasıyla kayıt olur. Numara listede yoksa veya pasifse kayıt reddedilir.
+> 3. Sistem, listede o numaraya kayıtlı **üniversite e-posta adresine** 6 haneli bir doğrulama kodu gönderir. E-posta adresini öğrenci girmez, listeden alınır. Böylece başkasının numarasıyla kayıt olunamaz.
+> 4. Kod doğrulanana kadar hesap `PENDING_VERIFICATION` durumundadır ve **giriş yapamaz**.
+>
+> Kod kuralları: 10 dakika geçerli, en fazla 5 deneme, veritabanında yalnızca özeti (hash) saklanır.
+>
+> **Geliştirme dönemi:** Gerçek öğrenci verisi kullanılmaz. Sahte verilerden oluşan `backend/scripts/sample_students.csv` kullanılır. E-posta kodları sunucu konsoluna yazdırılır (`EMAIL_BACKEND=console`).
+>
+> **Sınırlılık:** Bu yöntem, CSV listesinin doğruluğuna ve üniversite e-posta hesabına erişime dayanır. SSO/OBS entegrasyonu olmadığı için "tam entegrasyon" iddiasında bulunulmaz.
+
+---
+
+## 7. Dinamik Yemek Rezervasyon Sistemi
+
+### 7.1. Çalışma Mantığı
+
+Yemekhane görevlisi kapanışa yaklaşık bir saat kala kalan porsiyonları sisteme girer.
+
+Sisteme girilecek bilgiler:
+
+- Yemek adı
+- Yemek açıklaması
+- Yemek görseli
+- Normal fiyat
+- İndirim oranı
+- İndirimli fiyat
+- Kalan porsiyon sayısı
+- Teslim alma noktası
+- Teslim alma başlangıç saati
+- Son teslim alma saati
+- Son rezervasyon zamanı
+- Alerjen bilgileri
+
+> **Güncelleme (v2.0):**
+> - **Yemek görseli** ilk sürümde yoktur (bkz. §26).
+> - **İndirim oranı** görevli tarafından girilmez. Sistem ayarlarındaki değer (varsayılan %60) kullanılır.
+> - **İndirimli fiyat** backend tarafından hesaplanır.
+> - **Porsiyon başına tahmini ağırlık (kg)** alanı eklenmiştir (varsayılan 0,4 kg). Önlenen israf hesabında kullanılır (bkz. §11).
+> - Sistem tahmini stok değil, görevlinin girdiği **anlık arz** verisiyle çalışır.
+
+### 7.2. Fiyatlandırma
+
+Varsayılan indirim oranı %60'tır.
+
+Örnek:
+
+| Bilgi | Değer |
+|---|---|
+| Normal fiyat | 100 TL |
+| İndirim oranı | %60 |
+| Öğrenci fiyatı | 40 TL |
+| Öğrencinin tasarrufu | 60 TL |
+
+İndirimli fiyat sistem tarafından otomatik hesaplanmalıdır.
+
+> **Güncelleme (v2.0) – Ödeme kapsam dışı:** İlk sürümde **ödeme entegrasyonu ve kasada ödeme yoktur**. Fiyat bilgisi öğrenciye gösterilir ve rezervasyon anındaki değeriyle kaydedilir (`price_snapshot`). Bu kayıt, öğrenci tasarrufu ve sosyal etki raporlarında kullanılır. Para tahsilatı uygulamanın kapsamı dışındadır. Teslimat yalnızca QR doğrulamasıyla yapılır.
+
+### 7.3. Rezervasyon Süreci
+
+1. Öğrenci yemek ilanını açar.
+2. Yemek detaylarını inceler.
+3. Rezervasyon oluşturur.
+4. Sistem mevcut porsiyonu kontrol eder.
+5. Porsiyon atomik olarak rezerve edilir.
+6. Rezervasyon başarılıysa QR kod oluşturulur.
+7. Öğrenci rezervasyon süresini görüntüler.
+8. Yemek teslim alındığında işlem tamamlanır.
+
+> **Güncelleme (v2.0):** Adım 4'ten önce şu kontroller yapılır:
+> - Öğrencinin aktif bir kısıtlaması var mı?
+> - Aktif rezervasyonu var mı? (en fazla 1)
+> - Günlük rezervasyon limitine ulaştı mı? (en fazla 2)
+>
+> Adım 5'in teknik karşılığı §8.3'te açıklanmıştır. Adım 7'de gösterilen süre **15 dakikadır**.
+
+### 7.4. Rezervasyon Durumları
+
+| Durum | Açıklama |
+|---|---|
+| AVAILABLE | Rezerve edilebilir |
+| RESERVED | Geçici olarak ayrıldı |
+| CONFIRMED | Rezervasyon onaylandı |
+| PICKED_UP | Teslim alındı |
+| EXPIRED | Süresi doldu |
+| CANCELLED | İptal edildi |
+| NO_SHOW | Teslim alınmadı |
+
+> **Güncelleme (v2.0) – Durum modeli sadeleştirildi.** `AVAILABLE` aslında bir **ilan** durumudur, rezervasyon durumu değildir. `CONFIRMED` ile `RESERVED` arasında işlevsel bir fark yoktur, çünkü ödeme veya ek onay adımı yoktur. `NO_SHOW` ile `EXPIRED` aynı olayı anlatır.
+>
+> **İlan (`meal_listings.status`):**
+>
+> | Durum | Açıklama |
+> |---|---|
+> | `ACTIVE` | Rezerve edilebilir porsiyon var |
+> | `SOLD_OUT` | Kalan porsiyon 0. İptal veya süre aşımında tekrar `ACTIVE` olur |
+> | `CLOSED` | Son teslim saati geçti veya görevli kapattı |
+>
+> **Rezervasyon (`reservations.status`):**
+>
+> | Durum | Açıklama | Porsiyon |
+> |---|---|---|
+> | `RESERVED` | 15 dk boyunca öğrenciye ayrıldı, QR geçerli | Düşüldü |
+> | `PICKED_UP` | QR okutuldu, teslim edildi | — |
+> | `CANCELLED` | Öğrenci, görevli veya yönetici iptal etti (`cancel_reason` alanında) | İade edildi |
+> | `EXPIRED` | 15 dk içinde teslim alınmadı (**no-show**) | İade edildi |
+>
+> `EXPIRED` kayıtları varsayılan olarak no-show sayılır. Yönetici mazeret kabul ederse kayıt `no_show_excused = true` olur ve sayaçtan düşer (bkz. §10.2).
+
+### 7.5. Porsiyon Yönetimi
+
+- Porsiyon sayısı sıfır olduğunda ilan kapanmalıdır.
+- Aynı porsiyon birden fazla kullanıcıya verilememelidir.
+- İptal edilen rezervasyonlar kurallara göre yeniden satışa açılmalıdır.
+- Süresi dolan rezervasyonların porsiyonları otomatik serbest bırakılmalıdır.
+- Görevli stok miktarını gün…
+
+> 📄 *v1.0 PDF bu cümlenin ortasında sona ermektedir. Aşağıdaki maddeler v2.0'da eklenmiştir.*
+
+- *(v2.0)* Görevli, ilan aktifken kalan porsiyon sayısını **yalnızca artırabilir** (ör. ek porsiyon çıktıysa) veya ilanı erken kapatabilir. Azaltma işlemi, rezerve edilmiş porsiyonları etkileyemez.
+- *(v2.0)* İlan kapatılırsa veya son teslim saati geçerse yeni rezervasyon alınmaz. Mevcut `RESERVED` kayıtlar kendi 15 dakikalık süreleri boyunca geçerliliğini korur.
+- *(v2.0)* Görevlinin ilanı iptal etmesi gibi öğrenciden kaynaklanmayan iptaller **no-show sayılmaz** ve **günlük limitten düşülmez**.
+- *(v2.0)* Tüm porsiyon değişiklikleri işlem kaydına (`audit_logs`) yazılır.
+
+---
+
+## 8. QR Kod ve Rezervasyon Akışı
+
+### 8.1. Uçtan Uca Akış
+
+```mermaid
+sequenceDiagram
+    actor O as Öğrenci
+    participant F as Frontend
+    participant B as Backend (FastAPI)
+    participant D as PostgreSQL
+    actor G as Görevli
+
+    O->>F: "Rezerve et"
+    F->>B: POST /reservations {listing_id}
+    B->>D: kısıtlama / aktif rezervasyon / günlük limit kontrolü
+    B->>D: UPDATE meal_listings SET remaining = remaining-1 WHERE ... AND remaining > 0
+    D-->>B: 1 satır güncellendi (porsiyon ayrıldı)
+    B->>D: INSERT reservation (expires_at = now + 15 dk) + qr_token (yalnızca hash)
+    B-->>F: rezervasyon + QR token (yalnızca bir kez döner)
+    F-->>O: QR kod + geri sayım
+    O->>G: QR kodu gösterir
+    G->>B: POST /staff/qr/verify {token}
+    B->>D: UPDATE qr_tokens SET used_at = now() WHERE hash = ? AND used_at IS NULL AND expires_at > now()
+    D-->>B: 1 satır → geçerli
+    B->>D: reservation → PICKED_UP, audit_log
+    B-->>G: "Teslim edilebilir: <yemek adı>"
+```
+
+### 8.2. QR Token Güvenliği
+
+| Gereksinim | Uygulama |
+|---|---|
+| Benzersiz ve tahmin edilemez | `secrets.token_urlsafe(32)`: 256 bit kriptografik rastgelelik |
+| Kişisel veri içermez | QR içinde **yalnızca rastgele token** bulunur. Öğrenci numarası, ad veya rezervasyon kimliği yoktur |
+| Veritabanı sızıntısına dayanıklı | Token'ın kendisi değil, **SHA-256 özeti** saklanır |
+| Tek kullanımlık | `used_at IS NULL` koşullu atomik `UPDATE`. İki görevli aynı anda okutsa bile yalnızca biri başarılı olur |
+| Süreli | `expires_at` (rezervasyon için 15 dk). Süresi geçen token reddedilir |
+| Doğru yerde kullanım | Görevli yalnızca **atandığı yemekhanenin** QR'larını teslim edebilir |
+| Doğrulama backend'de | Frontend QR'ı yalnızca okur ve iletir. Geçerlilik kararını her zaman backend verir |
+
+### 8.3. Eşzamanlılık: Aynı Porsiyonun İki Kişiye Verilmemesi
+
+1. **Koşullu atomik güncelleme:** `UPDATE meal_listings SET remaining_portions = remaining_portions - 1 WHERE id = :id AND status = 'ACTIVE' AND remaining_portions > 0 RETURNING remaining_portions`. PostgreSQL satır kilidi sayesinde aynı anda gelen isteklerden en fazla "kalan porsiyon" kadarı başarılı olur.
+2. **Veritabanı kısıtı (ikinci savunma hattı):** `CHECK (remaining_portions >= 0 AND remaining_portions <= total_portions)`.
+3. **Tek aktif rezervasyon:** `reservations(student_id) WHERE status = 'RESERVED'` üzerinde **kısmi unique index**. Aynı öğrencinin iki sekmeden aynı anda istek göndermesi de engellenir.
+4. Porsiyon düşme ve rezervasyon kaydı **tek bir transaction** içindedir. Herhangi bir adım başarısız olursa hepsi geri alınır.
+
+### 8.4. 15 Dakikalık Süre ve Otomatik İptal
+
+- APScheduler her **1 dakikada** bir şunu çalıştırır: `RESERVED` ve `expires_at < now()` olan rezervasyonları `EXPIRED` yapar ve porsiyonları ilana iade eder. İş, `FOR UPDATE SKIP LOCKED` ile kilitlenen satırlar üzerinde çalışır ve **idempotent**tir: tekrar çalışsa da porsiyonu ikinci kez iade etmez.
+- Zamanlayıcı en fazla 1 dakika gecikebilir. Bu nedenle QR doğrulaması `expires_at` değerini **ayrıca kontrol eder**. Süresi geçmiş QR, zamanlayıcı henüz çalışmamış olsa bile reddedilir.
+- Tüm zamanlar veritabanında **UTC** saklanır. Arayüz Europe/Istanbul saatine göre gösterir.
+
+### 8.5. Hata Senaryoları
+
+| Durum | HTTP | Kullanıcıya mesaj |
+|---|---|---|
+| Porsiyon kalmadı | 409 | "Bu yemek için porsiyon kalmadı." |
+| Zaten aktif rezervasyon var | 409 | "Aktif bir rezervasyonunuz bulunuyor." |
+| Günlük limit doldu | 429 | "Bugünkü rezervasyon hakkınızı kullandınız." |
+| Öğrenci kısıtlı | 403 | "Rezervasyon kısıtlamanız <tarih> tarihine kadar sürüyor." |
+| QR geçersiz | 404 | "Geçersiz QR kod." |
+| QR daha önce kullanılmış | 409 | "Bu QR kod daha önce kullanıldı." |
+| QR süresi dolmuş | 410 | "QR kodun süresi dolmuş." |
+| QR başka yemekhanenin | 403 | "Bu QR kod bu yemekhaneye ait değil." |
+
+---
+
+## 9. Askıda Öğün Sistemi
+
+### 9.1. Genel İlkeler
+
+- Askıda Öğün, indirimli rezervasyondan **ayrı bir modüldür**. Kapanış porsiyonlarından bağımsız bir **havuzda** yönetilir.
+- Havuz, sponsor ve destekçi bağışlarıyla dolar. Bağışları **yönetici** sisteme girer.
+- Ücretsiz öğünden yalnızca **başvurusu yönetici tarafından onaylanmış**, doğrulanmış öğrenciler yararlanabilir.
+- Ücretsiz öğün için **ayrı bir QR** üretilir. Kullanılan öğün tekrar kullanılamaz.
+
+### 9.2. Bağış ve Havuz
+
+1. Yönetici sponsoru kaydeder: ad, tür (bireysel/kurumsal), anonim olup olmadığı.
+2. Yönetici bağışı girer, örneğin "X Derneği – 50 öğün".
+3. Sistem her bağış için N adet **askıda öğün birimi** (`suspended_meals`) oluşturur. Böylece her öğünün hangi bağıştan geldiği ve ne zaman kullanıldığı izlenebilir. Sponsorlara "bağışınızın 42'si kullanıldı" gibi şeffaf raporlar verilebilir.
+
+### 9.3. Başvuru ve Onay
+
+| Adım | Açıklama |
+|---|---|
+| 1. Başvuru | Öğrenci kısa bir başvuru formu doldurur. Gerekçe isteğe bağlıdır ve **en az bilgi** ilkesine göre serbest metin olarak alınır. Belge yüklenmez. |
+| 2. İnceleme | Yönetici başvuruyu onaylar veya reddeder ve karar notu ekleyebilir. |
+| 3. Geçerlilik | Onay bir **geçerlilik tarihiyle** verilir (ör. dönem sonu). Süre dolunca yeniden başvuru gerekir. |
+| 4. Geçmiş | Başvurular ve kararlar **silinmez ve üzerine yazılmaz**. Her yeni başvuru yeni bir kayıttır. Kararlar ayrıca işlem kaydına yazılır. |
+
+**Hassas veri koruması:** Başvuru gerekçesi ve hak sahipliği bilgisi yalnızca **yönetici** rolü tarafından görülebilir. Görevli ekranında ve istatistiklerde kişi bazında gösterilmez. Raporlarda yalnızca toplam sayılar kullanılır.
+
+### 9.4. Ücretsiz Öğün Kullanımı
+
+1. Onaylı öğrenci, servis saatlerinde yemekhaneyi seçip "Askıda öğün kullan" der.
+2. Sistem havuzdan bir birimi `FOR UPDATE SKIP LOCKED` ile kilitler ve öğrenciye tahsis eder (`ALLOCATED`).
+3. Ayrı bir **QR** üretilir. QR **15 dakika** geçerlidir.
+4. Görevli QR'ı okutur. Birim `USED` olur ve tekrar kullanılamaz.
+5. QR süresi dolarsa talep `EXPIRED` olur ve birim **havuza geri döner** (`AVAILABLE`).
+6. Bir öğrenci günde en fazla **1** askıda öğün kullanabilir.
+
+> **Not:** Askıda öğün talebinin süresinin dolması, indirimli rezervasyondaki **no-show sayacını artırmaz**. Bu durum ayrıca kaydedilir ve yöneticiye raporlanır. Sık tekrarlanırsa yönetici başvuruyu yeniden değerlendirebilir.
+
+---
+
+## 10. Güvenlik ve Suistimal Önleme
+
+### 10.1. Suistimal Önleme Kuralları (onaylanmış varsayılanlar)
+
+| Kural | Varsayılan | Ayar anahtarı (`system_settings`) |
+|---|---|---|
+| Rezervasyon geçerlilik süresi | 15 dk | `reservation_ttl_minutes` |
+| Aynı anda aktif rezervasyon | 1 | `max_active_reservations` (ayrıca DB kısıtı) |
+| Günlük normal rezervasyon | 2 | `daily_reservation_limit` |
+| No-show kısıtlaması | Son **30 günde 3** mazeretsiz no-show → **7 gün** rezervasyon yasağı | `no_show_window_days`, `no_show_threshold`, `restriction_days` |
+| Günlük askıda öğün | 1 | `daily_suspended_meal_limit` |
+| İndirim oranı | %60 | `discount_rate` |
+| QR tek kullanım | Her zaman | (değiştirilemez) |
+
+Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici panelinden **uygulama yeniden başlatılmadan** değiştirilebilir. Her değişiklik işlem kaydına yazılır.
+
+**Günlük limitin sayımı:** Öğrencinin o gün (Europe/Istanbul takvim günü) oluşturduğu rezervasyonlar sayılır. Öğrencinin kendi iptalleri de sayılır, böylece "rezerve et, iptal et" döngüsüyle limit aşılamaz. Görevli veya yöneticiden kaynaklanan iptaller sayılmaz.
+
+### 10.2. No-Show ve Düzeltme
+
+- Süresi dolarak `EXPIRED` olan rezervasyon **mazeretsiz no-show** olarak sayılır.
+- Yönetici geçerli bir mazeret kabul ederse kaydı **mazeretli** olarak işaretler. Mazeret gerekçesi, işlemi yapan kişi ve zaman kaydedilir. Kayıt silinmez.
+- Düzeltmeden sonra sayaç yeniden hesaplanır. Kısıtlama artık gerekmiyorsa yönetici kısıtlamayı kaldırabilir. Kaldırma işlemi de gerekçesiyle kaydedilir.
+- Kısıtlamalar `user_restrictions` tablosunda başlangıç ve bitiş tarihiyle tutulur. Süre bitince kendiliğinden sona erer.
+
+### 10.3. Uygulama Güvenliği
+
+| Alan | Önlem |
+|---|---|
+| Parolalar | Argon2 ile özetlenir. Düz metin hiçbir yerde saklanmaz veya loglanmaz |
+| Oturum | Kısa ömürlü JWT access token (15 dk, bellekte). Refresh token (7 gün) **httpOnly, Secure, SameSite** cookie'de tutulur, veritabanında özeti saklanır ve iptal edilebilir |
+| Yetkilendirme | Her uç noktada rol kontrolü. Görevli yalnızca atandığı yemekhane, öğrenci yalnızca kendi kayıtları (IDOR koruması) |
+| Girdi doğrulama | Tüm istekler Pydantic şemalarıyla doğrulanır. SQL, ORM ve parametreli sorgularla çalıştırılır |
+| Kaba kuvvet (brute force) | Doğrulama kodunda 5 deneme sınırı. Girişte deneme sınırı (S1) |
+| CORS | Yalnızca tanımlı frontend adresleri |
+| Gizli bilgiler | `.env` dosyalarında tutulur ve **Git'e eklenmez**. Depoda yalnızca `.env.example` bulunur |
+| Veritabanı | Docker portu yalnızca `127.0.0.1`'e açık |
+| Üretim | HTTPS zorunlu (kamera erişimi de bunu gerektirir). API dokümantasyon sayfası kapalı |
+| İşlem kaydı | Rezervasyon, teslimat, iptal, no-show düzeltme, başvuru kararı, limit değişikliği ve CSV içe aktarma `audit_logs` tablosuna yazılır. Kayıtlar uygulama içinden değiştirilemez |
+
+### 10.4. KVKK ve Kişisel Verilerin Korunması
+
+- **En az veri ilkesi:** Öğrenci için yalnızca numara, ad-soyad ve üniversite e-postası tutulur. T.C. kimlik numarası, adres veya gelir bilgisi **istenmez**.
+- **Amaçla sınırlılık:** Veriler yalnızca doğrulama, rezervasyon ve teslimat amacıyla işlenir.
+- **Erişim kısıtı:** Öğrenci numarası başka kullanıcılara gösterilmez. Askıda Öğün hak sahipliği yalnızca yöneticiye görünür. İstatistikler anonim ve toplam düzeyindedir.
+- **Geliştirme verisi:** Gerçek öğrenci verisi geliştirme ortamına **alınmaz**. Örnek veri sahtedir.
+- **Aydınlatma metni:** Kayıt ekranında KVKK aydınlatma metni gösterilecektir. Metin, üniversitenin hukuk birimince onaylanmalıdır.
+- **Saklama süresi:** Askıda Öğün başvuru gerekçeleri, karar verildikten sonra belirli bir süre sonunda anonimleştirilecektir. Süre üniversiteyle kararlaştırılacaktır. ⚠️ **VARSAYIM:** 1 akademik yıl.
+
+---
+
+## 11. İstatistik ve Raporlama
+
+| Metrik | Hesaplama | Kırılım |
+|---|---|---|
+| Artan yemek sayısı | Σ `meal_listings.total_portions` | Tesis, gün/hafta/ay |
+| Rezerve edilen porsiyon | Rezervasyon sayısı | Tesis, dönem |
+| Teslim edilen porsiyon | `PICKED_UP` sayısı | Tesis, dönem |
+| Teslim alınmayan | `EXPIRED` sayısı (mazeretli ve mazeretsiz ayrı) | Tesis, dönem |
+| Teslimata dönüşme oranı | Teslim edilen ÷ rezerve edilen | Tesis, dönem |
+| Kurtarma oranı | Teslim edilen ÷ artan | Tesis, dönem |
+| **Önlenen tahmini gıda israfı (kg)** | Σ (teslim edilen porsiyon × `portion_weight_kg`) | Tesis, dönem |
+| Öğrenci tasarrufu (TL) | Σ (normal fiyat − indirimli fiyat), teslim edilenler | Dönem |
+| Dağıtılan askıda öğün | `USED` askıda öğün sayısı | Tesis, dönem, sponsor |
+| Havuzdaki askıda öğün | `AVAILABLE` birim sayısı | Anlık |
+
+- İstatistikler doğrudan işlem tablolarından, SQL `date_trunc('day' | 'week' | 'month')` ile hesaplanır. Ayrıca tutulan bir özet tablo yoktur, bu nedenle veri tutarsızlığı riski yoktur. Performans gerekirse ileride materialized view eklenebilir.
+- **Önlenen israf bir tahmindir.** Porsiyon ağırlığı görevlinin girdiği veya varsayılan değere dayanır. Raporlarda yöntem ve varsayım açıkça belirtilir.
+- Sosyal etki göstergeleri (v1.0 §22) bu metriklerden türetilir: kurtarılan porsiyon, önlenen israf (kg), öğrenci tasarrufu, desteklenen öğrenci sayısı.
+
+---
+
+## 12. Temel Kullanım Senaryoları
+
+**Senaryo 1 – Kayıt ve doğrulama**
+Ayşe (sahte örnek öğrenci) öğrenci numarasıyla kayıt olur. Sistem numarayı listede bulur ve listedeki `@ogr.deu.edu.tr` adresine kod gönderir. Ayşe kodu girer, hesabı aktifleşir ve giriş yapar.
+
+**Senaryo 2 – Kapanış öncesi ilan**
+Saat 18:30'da görevli Mehmet "Kuru fasulye + pilav, 25 porsiyon, normal fiyat 100 TL, teslim 19:00–19:45" ilanını açar. Sistem indirimli fiyatı 40 TL olarak hesaplar ve ilan öğrencilere görünür.
+
+**Senaryo 3 – Rezervasyon ve teslim**
+Ayşe ilanı görür ve rezerve eder. Kalan porsiyon 24'e düşer. Ekranında QR kod ve 15:00'dan geriye sayan süre çıkar. 10 dakika sonra yemekhaneye gelir. Mehmet QR'ı okutur, ekranda "Teslim edilebilir: Kuru fasulye + pilav" yazar ve teslim tamamlanır.
+
+**Senaryo 4 – No-show**
+Can rezervasyon yapar ama gelmez. 15 dakika sonra rezervasyon `EXPIRED` olur ve porsiyon ilana döner. Bu, Can'ın son 30 gündeki 3. mazeretsiz no-show'udur. Sistem Can'a 7 günlük rezervasyon kısıtlaması uygular.
+
+**Senaryo 5 – No-show düzeltme**
+Can, yemekhanenin erken kapandığını bildirir. Yönetici durumu doğrular, kaydı "mazeretli" olarak işaretler ve kısıtlamayı kaldırır. Her iki işlem de gerekçesiyle kayda geçer.
+
+**Senaryo 6 – Askıda Öğün**
+Yönetici "X Derneği – 50 öğün" bağışını girer. Zeynep Askıda Öğün başvurusu yapar ve yönetici dönem sonuna kadar geçerli olacak şekilde onaylar. Zeynep öğle servisinde "Askıda öğün kullan" der ve QR alır. Görevli QR'ı okutur ve öğün ücretsiz teslim edilir. Havuz 49'a düşer.
+
+**Senaryo 7 – Tekrar kullanım girişimi**
+Ayşe aynı QR'ın ekran görüntüsünü bir arkadaşına verir. Arkadaşı QR'ı okutur ve sistem "Bu QR kod daha önce kullanıldı" diyerek reddeder.
+
+**Senaryo 8 – Raporlama**
+Yönetici aylık raporda tesis bazında artan, rezerve edilen ve teslim edilen porsiyonları, no-show oranını, önlenen yaklaşık israfı (kg) ve dağıtılan askıda öğün sayısını görür.
+
+---
+
+## 13. Kullanılan Teknolojiler
+
+| Katman | Teknoloji | Sürüm (S0'da kurulan) | Kullanım amacı |
+|---|---|---|---|
+| Backend dili | Python | 3.14.0 | Ana programlama dili |
+| Web çatısı | FastAPI | 0.165 | REST API, otomatik OpenAPI dokümantasyonu |
+| ASGI sunucu | Uvicorn | 0.55 | FastAPI'yi çalıştırma |
+| ORM | SQLAlchemy (**senkron**) | 2.1 | Veritabanı modelleri ve sorgular |
+| PostgreSQL sürücüsü | psycopg | 3.3 | SQLAlchemy ↔ PostgreSQL bağlantısı |
+| Migration | Alembic | 1.20 | Şema sürümleme |
+| Doğrulama / ayarlar | Pydantic v2, pydantic-settings | 2.14 / 2.16 | İstek doğrulama, `.env` okuma |
+| Kimlik doğrulama | PyJWT, pwdlib[argon2] | 2.15 / 0.4 | JWT, parola özetleme |
+| Zamanlanmış işler | APScheduler | 3.11 | 15 dk süre aşımı, kısıtlamalar |
+| Dosya yükleme | python-multipart | 0.0.34 | CSV içe aktarma |
+| Frontend | React | 19.3 | Kullanıcı arayüzü (JavaScript) |
+| Derleme aracı | Vite | 8.4 | Geliştirme sunucusu, derleme |
+| Stil | Tailwind CSS | 4.3 | Arayüz tasarımı |
+| Yönlendirme | React Router | 7.18 | Sayfa ve rol bazlı rotalar |
+| HTTP istemcisi | axios | 1.22 | API çağrıları |
+| QR (planlı, S3) | qrcode.react, html5-qrcode | — | QR gösterme ve okuma |
+| Grafik (planlı, S5) | recharts | — | İstatistik paneli |
+| Veritabanı | PostgreSQL (Docker) | 16.16 | Ana veritabanı |
+| Konteyner | Docker / Docker Compose | 29.10 | Veritabanı ortamı |
+| Backend testleri | pytest, httpx | 9.2 / 0.29 | Birim ve entegrasyon testleri |
+| API testleri | Postman | — | Koleksiyon: `postman/` |
+| Kod kalitesi | ruff (Python), oxlint (JS) | 0.17 / 1.97 | Lint ve biçimlendirme |
+| Versiyon kontrolü | Git + GitHub | 2.54 | Kaynak kod yönetimi |
+| Proje yönetimi | Jira | — | Sprint ve görev takibi |
+
+> **Not:** Python 3.12 önerilmişti. Ancak bilgisayarda Python 3.14 kurulu ve tüm bağımlılıklar 3.14 ile sorunsuz kuruldu ve test edildi. Bu yüzden 3.14 kullanılmaktadır. Kodun en az 3.12 uyumlu olması hedeflenir (`requires-python >= 3.12`). Vite şablonu ESLint yerine **oxlint** ile geldiğinden, ek bağımlılık getirmemek için oxlint korunmuştur.
+
+---
+
+## 14. Sistem Mimarisi
+
+### 14.1. Genel Görünüm
+
+```mermaid
+flowchart LR
+    subgraph İstemci["Tarayıcı (mobil uyumlu)"]
+        S[Öğrenci arayüzü]
+        G[Yemekhane paneli<br/>QR okuyucu]
+        Y[Yönetim paneli]
+    end
+    subgraph Sunucu["Backend – FastAPI"]
+        R[API katmanı<br/>api/v1]
+        SV[Servis katmanı<br/>iş kuralları]
+        M[SQLAlchemy modelleri]
+        J[APScheduler işleri]
+    end
+    DB[(PostgreSQL 16<br/>Docker)]
+    E[E-posta<br/>konsol / SMTP]
+
+    S & G & Y -- "HTTPS / JSON<br/>JWT" --> R
+    R --> SV --> M --> DB
+    J --> SV
+    SV --> E
+```
+
+### 14.2. Katmanlar ve Sorumluluklar
+
+| Katman | Klasör | Sorumluluk | Kural |
+|---|---|---|---|
+| API | `backend/app/api/v1/` | URL, HTTP kodu, girdi/çıktı şeması, yetki bağımlılıkları | İş kuralı içermez |
+| Şemalar | `backend/app/schemas/` | Pydantic istek ve yanıt modelleri | Veritabanı modeli dışarı sızdırılmaz |
+| Servis | `backend/app/services/` | İş kuralları, transaction sınırları, audit log | Tek yerde, test edilebilir |
+| Model | `backend/app/models/` | SQLAlchemy tabloları ve kısıtlar | Kısıtlar veritabanında da uygulanır |
+| İşler | `backend/app/jobs/` | Süre aşımı, kısıtlama | İdempotent |
+| Çekirdek | `backend/app/core/` | Ayarlar, DB oturumu, güvenlik araçları | — |
+
+### 14.3. Klasör Yapısı
+
+```
+YemekDayanisma/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # FastAPI uygulaması, CORS, router'lar
+│   │   ├── deps.py              # ortak bağımlılıklar (DB oturumu; S1: aktif kullanıcı, rol)
+│   │   ├── core/                # config.py, database.py (S1: security.py, scheduler.py)
+│   │   ├── models/              # SQLAlchemy modelleri (base.py: isimlendirme kuralları)
+│   │   ├── schemas/             # Pydantic şemaları
+│   │   ├── api/v1/              # health.py (S1+: auth, listings, reservations, qr, ...)
+│   │   ├── services/            # iş kuralları
+│   │   └── jobs/                # APScheduler işleri
+│   ├── alembic/ + alembic.ini   # migration'lar (bağlantı adresi .env'den okunur)
+│   ├── tests/                   # pytest
+│   ├── scripts/                 # (S1) seed.py, sample_students.csv – SAHTE veri
+│   ├── requirements.txt / requirements-dev.txt / pyproject.toml
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── api/                 # axios istemcisi + uç nokta fonksiyonları
+│   │   ├── components/          # ortak bileşenler
+│   │   ├── pages/               # HomePage, NotFoundPage; auth/ student/ staff/ admin/
+│   │   ├── context/             # (S1) AuthContext
+│   │   ├── routes/              # (S1) rol korumalı rotalar
+│   │   └── utils/
+│   ├── vite.config.js           # Tailwind eklentisi, /api proxy
+│   └── .env.example
+├── postman/                     # koleksiyon + ortam dosyası
+├── docs/
+│   ├── PROJECT_DOCUMENTATION.md # bu doküman
+│   ├── jira-import.csv          # Jira'ya içe aktarılacak görevler
+│   ├── ai-development-log.md    # gerçek MCP/Skill/YZ kullanım kaydı
+│   └── source/                  # orijinal v1.0 PDF (değiştirilmez)
+├── docker-compose.yml           # PostgreSQL 16
+├── .env.example                 # Docker için
+└── README.md                    # kurulum ve çalıştırma
+```
+
+### 14.4. Arayüz (UI/UX) İlkeleri
+
+- **Mobil öncelikli:** Öğrenci ve görevli ekranları telefonda kullanılacağı için 360 px genişlikten itibaren tasarlanır.
+- **Az adım:** Rezervasyon en fazla 2 dokunuş, teslimat tek okutma ile tamamlanır.
+- **Açık durum bilgisi:** Kalan porsiyon, geri sayım ve QR sonucu (yeşil/kırmızı ve neden) her zaman görünür.
+- **Türkçe ve sade dil:** Hata mesajları ne olduğunu ve ne yapılması gerektiğini söyler.
+- **Erişilebilirlik:** Yeterli renk kontrastı. Durum yalnızca renkle değil, metinle de belirtilir.
+
+---
+
+## 15. Veritabanı Tasarımı
+
+PostgreSQL 16 ve SQLAlchemy 2 (senkron) kullanılır. Ortak kurallar:
+- Birincil anahtarlar UUID'dir (`gen_random_uuid()`). Sıralı kimlik tahmin edilerek başka kayıtlara erişilmesi zorlaşır.
+- Para alanları `NUMERIC(10,2)`, zaman alanları `TIMESTAMPTZ` (UTC) türündedir.
+- Kısıt adları sabit bir isimlendirme kuralıyla üretilir (`app/models/base.py`).
+- Durum alanları PostgreSQL `ENUM` (SQLAlchemy `Enum`) olarak tanımlanır.
+
+### 15.1. ER Diyagramı
+
+```mermaid
+erDiagram
+    student_registry ||--o| users : "öğrenci hesabı"
+    users ||--o{ email_verifications : ""
+    users ||--o{ refresh_tokens : ""
+    users ||--o{ staff_assignments : "görevli"
+    cafeterias ||--o{ staff_assignments : ""
+    cafeterias ||--o{ meal_listings : ""
+    users ||--o{ meal_listings : "oluşturan görevli"
+    meal_listings ||--o{ reservations : ""
+    users ||--o{ reservations : "öğrenci"
+    reservations ||--o| qr_tokens : ""
+    sponsors ||--o{ suspended_meal_donations : ""
+    suspended_meal_donations ||--o{ suspended_meals : "N birim"
+    suspended_meals ||--o{ suspended_meal_claims : ""
+    users ||--o{ suspended_meal_claims : "öğrenci"
+    cafeterias ||--o{ suspended_meal_claims : ""
+    suspended_meal_claims ||--o| qr_tokens : ""
+    users ||--o{ support_applications : "başvuran"
+    users ||--o{ user_restrictions : ""
+    users ||--o{ audit_logs : "işlemi yapan"
+    users |o--o| sponsors : "gelecek: sponsor paneli"
+```
+
+### 15.2. Tablolar
+
+**Kimlik ve erişim**
+
+| Tablo | Alanlar | Kısıtlar / notlar |
+|---|---|---|
+| `student_registry` | id, student_no, full_name, university_email, is_active, imported_at, updated_at | `student_no` UNIQUE, `university_email` UNIQUE. CSV'den beslenir |
+| `users` | id, role (`student`/`staff`/`admin`/`sponsor`*), email, password_hash, full_name, registry_id → student_registry, status (`PENDING_VERIFICATION`/`ACTIVE`/`SUSPENDED`/`DISABLED`), email_verified_at, last_login_at, created_at, updated_at | `email` UNIQUE, `registry_id` UNIQUE (NULL olabilir). CHECK: role='student' ⇔ registry_id dolu. *`sponsor` ilk sürümde kullanılmaz |
+| `email_verifications` | id, user_id → users, code_hash, expires_at, attempts, used_at, created_at | Kod düz metin saklanmaz |
+| `refresh_tokens` | id, user_id → users, token_hash, expires_at, revoked_at, created_at | `token_hash` UNIQUE |
+
+**Yemekhane ve dinamik rezervasyon**
+
+| Tablo | Alanlar | Kısıtlar / notlar |
+|---|---|---|
+| `cafeterias` | id, name, location, is_active, created_at | `name` UNIQUE |
+| `staff_assignments` | user_id → users, cafeteria_id → cafeterias, created_at | PK (user_id, cafeteria_id) |
+| `meal_listings` | id, cafeteria_id, created_by → users, name, description, allergens, normal_price, discount_rate, discounted_price, total_portions, remaining_portions, portion_weight_kg, pickup_start, pickup_end, status (`ACTIVE`/`SOLD_OUT`/`CLOSED`), created_at, closed_at | CHECK `0 <= remaining_portions <= total_portions`, CHECK `pickup_end > pickup_start`, CHECK fiyat > 0. INDEX (cafeteria_id, status) |
+| `reservations` | id, listing_id → meal_listings, student_id → users, status (`RESERVED`/`PICKED_UP`/`CANCELLED`/`EXPIRED`), normal_price_snapshot, price_snapshot, reserved_at, expires_at, picked_up_at, picked_up_by → users, cancelled_at, cancel_reason (`STUDENT`/`STAFF`/`ADMIN`/`LISTING_CLOSED`), no_show_excused, excused_by → users, excused_at, excuse_note | **Kısmi UNIQUE (student_id) WHERE status='RESERVED'**. INDEX (status, expires_at), INDEX (student_id, reserved_at) |
+
+**QR (iki modül için ortak)**
+
+| Tablo | Alanlar | Kısıtlar / notlar |
+|---|---|---|
+| `qr_tokens` | id, token_hash, kind (`RESERVATION`/`SUSPENDED_MEAL`), reservation_id → reservations, claim_id → suspended_meal_claims, cafeteria_id → cafeterias, expires_at, used_at, used_by → users, created_at | `token_hash` UNIQUE. CHECK: reservation_id ve claim_id'den **tam olarak biri** dolu. reservation_id UNIQUE, claim_id UNIQUE |
+
+**Askıda Öğün**
+
+| Tablo | Alanlar | Kısıtlar / notlar |
+|---|---|---|
+| `sponsors` | id, name, type (`INDIVIDUAL`/`CORPORATE`), is_anonymous, contact_note, user_id → users (NULL, gelecekteki panel için), created_at | — |
+| `suspended_meal_donations` | id, sponsor_id → sponsors (NULL = anonim), quantity, recorded_by → users, note, donated_at, created_at | CHECK quantity > 0 |
+| `suspended_meals` | id, donation_id → donations, status (`AVAILABLE`/`ALLOCATED`/`USED`), created_at, used_at | INDEX (status, created_at) |
+| `support_applications` | id, student_id → users, status (`PENDING`/`APPROVED`/`REJECTED`/`EXPIRED`), statement (hassas), submitted_at, decided_by → users, decided_at, decision_note, valid_until | Kayıt silinmez. Kısmi UNIQUE (student_id) WHERE status='PENDING' |
+| `suspended_meal_claims` | id, suspended_meal_id → suspended_meals, student_id → users, cafeteria_id, status (`CLAIMED`/`USED`/`EXPIRED`/`CANCELLED`), claimed_at, expires_at, used_at, used_by → users | Kısmi UNIQUE (suspended_meal_id) WHERE status IN ('CLAIMED','USED') |
+
+**Suistimal, kayıt ve ayarlar**
+
+| Tablo | Alanlar | Kısıtlar / notlar |
+|---|---|---|
+| `user_restrictions` | id, user_id → users, reason (`NO_SHOW_LIMIT`/`MANUAL`), starts_at, ends_at, created_by → users (NULL = sistem), lifted_by, lifted_at, lift_note | CHECK ends_at > starts_at |
+| `audit_logs` | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
+| `system_settings` | key (PK), value (JSONB), updated_by → users, updated_at | Varsayılanlar migration ile eklenir (bkz. §10.1) |
+
+### 15.3. Migration Stratejisi
+
+- Her şema değişikliği bir Alembic migration'ıdır. Veritabanına elle DDL uygulanmaz.
+- Migration'lar `alembic revision --autogenerate` ile üretilir. Kısmi index ve CHECK gibi otomatik algılanamayan kısımlar **elle gözden geçirilir**.
+- Her migration için `upgrade` ve `downgrade` test edilir.
+
+---
+
+## 16. API Tasarımı (Taslak)
+
+Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bearer <access_token>` başlığıyla yapılır.
+
+| Grup | Uç nokta | Rol | Sprint |
+|---|---|---|---|
+| Sağlık | `GET /health`, `GET /health/db` | Herkes | S0 ✅ |
+| Kimlik | `POST /auth/register`, `POST /auth/verify-email`, `POST /auth/resend-code`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Herkes / giriş yapmış | S1 |
+| İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 |
+| Rezervasyon | `POST /reservations`, `GET /reservations/me`, `GET /reservations/{id}/qr`, `POST /reservations/{id}/cancel` | Öğrenci | S2–S3 |
+| Görevli | `POST /staff/listings`, `PATCH /staff/listings/{id}`, `GET /staff/today`, `POST /staff/qr/verify` | Görevli | S2–S3 |
+| Askıda Öğün | `POST /support-applications`, `GET /support-applications/me`, `POST /suspended-meals/claim`, `GET /suspended-meals/claims/{id}/qr` | Öğrenci | S4 |
+| Yönetici | `/admin/registry/import` (CSV), `/admin/users`, `/admin/cafeterias`, `/admin/staff-assignments`, `/admin/sponsors`, `/admin/donations`, `/admin/support-applications/{id}/decide`, `/admin/reservations/{id}/excuse`, `/admin/restrictions`, `/admin/settings`, `/admin/audit-logs` | Yönetici | S4–S5 |
+| İstatistik | `GET /admin/stats?cafeteria_id=&period=day\|week\|month&from=&to=` | Yönetici | S5 |
+
+Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesinde (`/docs`, yalnızca geliştirmede) ve Postman koleksiyonunda tutulur.
+
+---
+
+## 17. Ekip Görev Dağılımı
+
+> ⚠️ **VARSAYIM:** Ekip üyeleri ve sayısı **henüz kesinleşmemiştir**. Aşağıdaki dağılım **4 kişilik** bir ekip varsayımıyla hazırlanmıştır. İsimler kesinleştiğinde bu tablo güncellenecektir.
+
+| Rol | Kişi | Ana sorumluluklar |
+|---|---|---|
+| Proje Lideri (Scrum Master) | *Belirlenecek* | Planlama, Jira, koordinasyon, dokümantasyon bütünlüğü, kod incelemesi onayı, risk yönetimi (bkz. §18) |
+| Backend Geliştirici | *Belirlenecek* | FastAPI uç noktaları, servis katmanı, veritabanı modelleri ve migration'lar, zamanlanmış işler, güvenlik |
+| Frontend Geliştirici | *Belirlenecek* | React sayfaları, Tailwind arayüzü, QR gösterme ve okuma, yönetim ve görevli panelleri, istatistik grafikleri |
+| Test ve Dokümantasyon Sorumlusu | *Belirlenecek* | pytest ve Postman testleri, kabul kriterlerinin doğrulanması, hata kayıtları, kullanıcı ve teknik dokümantasyon |
+
+**Çalışma kuralları:**
+- Her görev bir Jira kaydına bağlıdır. Dal adı Jira kimliğini içerir (`feature/YDA-17-atomik-rezervasyon`).
+- `main` dalına doğrudan commit yapılmaz. Her değişiklik pull request ve en az 1 inceleme ile birleştirilir.
+- Bir görev ancak kabul kriterleri karşılandığında ve testleri geçtiğinde "Done" olur.
+
+---
+
+## 18. Proje Liderinin Sorumlulukları
+
+> ⚠️ **VARSAYIM:** Proje lideri henüz belirlenmemiştir.
+
+| Alan | Sorumluluk |
+|---|---|
+| Planlama | Sprint planlaması, görevlerin önceliklendirilmesi ve dağıtımı, sprint hedeflerinin belirlenmesi |
+| Takip | Jira panosunun güncel tutulması, haftalık ilerleme kontrolü, engellerin kaldırılması |
+| Toplantılar | Sprint planlama, kısa haftalık durum toplantıları, sprint değerlendirmesi ve retrospektif |
+| Kalite | Pull request'lerin incelenmesi ve birleştirilmesi, "Done" tanımının uygulanması |
+| Mimari bütünlük | Onaylanan teknoloji ve mimari kararlarının korunması, değişikliklerin belgelenmesi |
+| Risk yönetimi | Risk listesinin güncel tutulması, kapsam kaymasının önlenmesi |
+| Paydaş iletişimi | Danışman, yemekhane ve üniversite birimleriyle iletişim, CSV öğrenci listesi ve KVKK onay süreçleri |
+| YZ kullanımı | Yapay zekâ araçlarıyla üretilen çıktıların ekip tarafından incelenmesini sağlamak, kullanım kaydının (`ai-development-log.md`) doğruluğu |
+| Teslim | Dokümantasyonun son hali, demo ve sunumun hazırlanması |
+
+---
+
+## 19. Jira Sprint Planı
+
+> ⚠️ **VARSAYIM:** Sprint süresi **2 hafta** (S0 hariç, 1 hafta) ve ekip **4 kişi** olarak varsayılmıştır. Başlangıç tarihi olarak S0'ın başladığı **07.12.2026** alınmıştır. Teslim tarihi **henüz belli değildir**. Kesinleştiğinde sprintler yeniden düzenlenecektir.
+>
+> Jira'ya bağlı bir MCP sunucusu olmadığından görevler Jira'ya doğrudan aktarılmamıştır. Aşağıdaki görevlerin tamamı `docs/jira-import.csv` dosyasındadır ve Jira'nın **CSV içe aktarma** özelliğiyle yüklenebilir. Sorumlu rol `Labels` sütunundadır.
+>
+> Roller: Proje Lideri (PL), Backend Geliştirici (BE), Frontend Geliştirici (FE), Test ve Dokümantasyon Sorumlusu (QA).
+
+#### S0 — Gereksinim analizi, teknik mimari, veritabanı tasarımı
+
+**Tarih (varsayım):** 07.12.2026 – 13.12.2026 (1 hafta) · **Sprint hedefi:** Dokümantasyon ve geliştirme ortamı hazır; backend ve frontend iskeleti çalışıyor. · **Toplam tahmin:** 27 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-1 | PDF dokümanını Markdown'a aktarma ve eksik bölümleri tamamlama | Proje Lideri | 10 sa | PDF'teki tüm gereksinimler korunmuş; istenen 21 başlık mevcut; değişiklikler Ek A'da listelenmiş. |
+| YDA-2 | Git deposu, .gitignore ve .env.example hazırlığı | Proje Lideri | 2 sa | .env dosyaları Git'te izlenmiyor; .env.example dosyaları gizli bilgi içermiyor. |
+| YDA-3 | Docker ile PostgreSQL 16 ortamı | Backend Geliştirici | 2 sa | docker compose up -d sonrası konteyner 'healthy'; port yalnızca 127.0.0.1'de açık. |
+| YDA-4 | FastAPI iskeleti, ayarlar, DB bağlantısı ve Alembic kurulumu | Backend Geliştirici | 5 sa | /api/v1/health ve /api/v1/health/db 200 döner; alembic current veritabanına bağlanır; pytest geçer. |
+| YDA-5 | React + Vite + Tailwind iskeleti ve backend sağlık kontrolü ekranı | Frontend Geliştirici | 4 sa | npm run build hatasız; geliştirme sunucusu açılıyor; ana sayfa backend durumunu gösteriyor. |
+| YDA-6 | Postman koleksiyon iskeleti ve ortam dosyası | Test ve Dokümantasyon Sorumlusu | 2 sa | Sağlık kontrolü istekleri testleriyle birlikte koleksiyonda; ortam dosyasında gizli bilgi yok. |
+| YDA-7 | Jira projesi, epic'ler ve sprintlerin oluşturulması (CSV içe aktarma) | Proje Lideri | 2 sa | Jira'da 7 sprint ve tüm görevler görünüyor; roller etiket olarak atanmış. |
+
+#### S1 — Backend altyapısı + öğrenci kayıt ve doğrulama
+
+**Tarih (varsayım):** 14.12.2026 – 27.12.2026 · **Sprint hedefi:** Yalnızca CSV listesinde bulunan ve e-postasını doğrulayan öğrenciler giriş yapabiliyor. · **Toplam tahmin:** 47 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-8 | Kullanıcı, öğrenci listesi, doğrulama kodu ve refresh token modelleri + ilk migration | Backend Geliştirici | 6 sa | alembic upgrade head boş veritabanında hatasız; downgrade geri alıyor; kısıtlar şemadaki gibi. |
+| YDA-9 | Yönetici için öğrenci listesi CSV içe aktarma servisi | Backend Geliştirici | 6 sa | Geçerli satırlar eklenir/güncellenir; hatalı satırlar satır numarasıyla raporlanır; tekrar yükleme kopya oluşturmaz. |
+| YDA-10 | Öğrenci kaydı: numara listede mi kontrolü + e-posta doğrulama kodu | Backend Geliştirici | 8 sa | Listede olmayan numara reddedilir; kod 10 dk geçerli, en fazla 5 deneme; doğrulanmayan hesap giriş yapamaz. |
+| YDA-11 | Giriş, JWT access/refresh, çıkış ve rol bazlı yetki bağımlılıkları | Backend Geliştirici | 8 sa | Yanlış parola 401; pasif/doğrulanmamış hesap 403; refresh token iptal edilebiliyor; rol dışı uç noktaya 403. |
+| YDA-12 | Örnek (sahte) öğrenci CSV'si ve seed betiği | Backend Geliştirici | 3 sa | Gerçek kişi verisi yok; seed ile 1 yönetici, 1 görevli, 1 yemekhane ve örnek öğrenciler oluşuyor. |
+| YDA-13 | Kayıt, e-posta doğrulama ve giriş sayfaları + AuthContext + korumalı rotalar | Frontend Geliştirici | 10 sa | Akış uçtan uca çalışıyor; rol bazlı yönlendirme yapılıyor; hata mesajları Türkçe ve anlaşılır. |
+| YDA-14 | Kimlik doğrulama için pytest ve Postman testleri | Test ve Dokümantasyon Sorumlusu | 6 sa | Başarılı ve başarısız tüm senaryolar test edilmiş; testler CI'da olmadan yerelde geçiyor. |
+
+#### S2 — Dinamik yemek rezervasyonu
+
+**Tarih (varsayım):** 28.12.2026 – 10.01.2027 · **Sprint hedefi:** Görevli ilan açıyor, öğrenci %60 indirimli ve 15 dk geçerli rezervasyon yapabiliyor. · **Toplam tahmin:** 47 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-15 | Yemekhane, görevli ataması, ilan ve rezervasyon modelleri + migration | Backend Geliştirici | 5 sa | CHECK (0 <= kalan <= toplam) ve öğrenci başına tek aktif rezervasyon kısmi unique index mevcut. |
+| YDA-16 | Görevli ilan oluşturma (indirimli fiyat backend'de hesaplanır) | Backend Geliştirici | 5 sa | Görevli yalnızca atandığı yemekhanede ilan açabiliyor; fiyat = normal × (1 − 0,60), 2 ondalık. |
+| YDA-17 | Atomik rezervasyon servisi (koşullu UPDATE) + günlük limit + aktif kısıtlama kontrolü | Backend Geliştirici | 10 sa | Aynı anda 50 istek ile 10 porsiyona tam 10 başarılı rezervasyon; 2. aktif rezervasyon ve günlük 3. rezervasyon reddedilir. |
+| YDA-18 | Rezervasyon iptali ve APScheduler ile 15 dk süre aşımı işi | Backend Geliştirici | 6 sa | Süresi dolan rezervasyon 1 dk içinde EXPIRED olur ve porsiyon ilana geri döner; iş tekrar çalışınca çift iade olmaz. |
+| YDA-19 | Öğrenci: ilan listesi, ilan detayı, rezervasyon ve geri sayım ekranı | Frontend Geliştirici | 10 sa | Kalan porsiyon ve indirimli fiyat görünüyor; geri sayım sunucudaki expires_at değerine göre. |
+| YDA-20 | Görevli: ilan oluşturma formu | Frontend Geliştirici | 5 sa | Zorunlu alanlar doğrulanıyor; indirimli fiyat önizlemesi gösteriliyor. |
+| YDA-21 | Eşzamanlılık ve süre aşımı testleri (pytest) + Postman | Test ve Dokümantasyon Sorumlusu | 6 sa | Fazla rezervasyon (overbooking) testi her çalıştırmada geçiyor. |
+
+#### S3 — QR kod sistemi + yemekhane görevlisi paneli
+
+**Tarih (varsayım):** 11.01.2027 – 24.01.2027 · **Sprint hedefi:** Teslimat tek kullanımlık QR ile yapılıyor; görevli günlük akışı panelden yönetiyor. · **Toplam tahmin:** 35 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-22 | QR token üretimi (token_urlsafe, SHA-256 özeti) ve qr_tokens tablosu | Backend Geliştirici | 5 sa | QR içinde kişisel veri yok; veritabanında yalnızca özet var; token tahmin edilemez (256 bit). |
+| YDA-23 | QR doğrulama ve teslimat (atomik tek kullanım) | Backend Geliştirici | 8 sa | Geçerli QR 1 kez kabul edilir; tekrar, süresi dolmuş, geçersiz veya başka yemekhanenin QR'ı açık bir hata koduyla reddedilir. |
+| YDA-24 | Öğrenci: QR kod gösterimi (qrcode.react) | Frontend Geliştirici | 3 sa | QR ve kalan süre görünüyor; süre bitince QR gizleniyor. |
+| YDA-25 | Görevli: kamera ile QR okuma (html5-qrcode) + elle kod girişi | Frontend Geliştirici | 8 sa | Okutma sonucu net (başarılı/neden reddedildi); kamera yoksa elle giriş çalışıyor. |
+| YDA-26 | Görevli: günlük ilan ve teslimat takip ekranı | Frontend Geliştirici | 6 sa | Rezerve, teslim edilen ve süresi dolan sayıları anlık güncelleniyor. |
+| YDA-27 | QR güvenlik ve tekrar kullanım testleri | Test ve Dokümantasyon Sorumlusu | 5 sa | Aynı QR ile eşzamanlı 2 okutmada yalnızca 1 teslimat kaydı oluşuyor. |
+
+#### S4 — Askıda Öğün + yönetici paneli
+
+**Tarih (varsayım):** 25.01.2027 – 07.02.2027 · **Sprint hedefi:** Bağış havuzu, başvuru-onay süreci ve ücretsiz öğün teslimi çalışıyor. · **Toplam tahmin:** 53 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-28 | Sponsor, bağış, askıda öğün birimi ve başvuru modelleri + migration | Backend Geliştirici | 6 sa | Her bağış N adet askıda öğün birimi üretir; sponsor tablosunda ileride kullanılacak user_id alanı mevcut. |
+| YDA-29 | Askıda Öğün başvurusu ve yönetici onay/ret (geçmiş korunur) | Backend Geliştirici | 8 sa | Başvuru ve kararlar silinmez; gerekçe yalnızca yöneticiye görünür; onaylı öğrenci hak kazanır. |
+| YDA-30 | Askıda öğün talebi (FOR UPDATE SKIP LOCKED), QR ve teslimat | Backend Geliştirici | 8 sa | Günde en fazla 1; süresi dolan talep birimi havuza döner; kullanılmış öğün tekrar kullanılamaz. |
+| YDA-31 | Yönetici API'leri: kullanıcı, yemekhane, görevli ataması, sponsor/bağış girişi | Backend Geliştirici | 8 sa | Tüm yönetici işlemleri audit_logs tablosuna yazılıyor. |
+| YDA-32 | Öğrenci: Askıda Öğün başvurusu, durum ve talep ekranları | Frontend Geliştirici | 6 sa | Başvuru durumu (beklemede/onaylandı/reddedildi) açıkça görünüyor. |
+| YDA-33 | Yönetici paneli: kullanıcı, yemekhane, başvuru ve bağış yönetimi | Frontend Geliştirici | 12 sa | Listeleme, filtreleme ve onay/ret işlemleri çalışıyor. |
+| YDA-34 | Askıda Öğün uçtan uca testleri | Test ve Dokümantasyon Sorumlusu | 5 sa | Bağış → başvuru → onay → talep → QR → teslim akışı Postman ile otomatik doğrulanıyor. |
+
+#### S5 — Suistimal önleme + istatistik ve raporlama
+
+**Tarih (varsayım):** 08.02.2027 – 21.02.2027 · **Sprint hedefi:** No-show kısıtlaması otomatik, raporlar günlük/haftalık/aylık alınabiliyor. · **Toplam tahmin:** 37 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-35 | No-show sayacı, 30 gün/3 kez → 7 gün kısıtlama işi | Backend Geliştirici | 6 sa | Yalnızca mazeretsiz süre aşımları sayılıyor; kısıtlama otomatik başlıyor ve süresi bitince kalkıyor. |
+| YDA-36 | Yönetici: no-show düzeltme (mazeretli sayma) ve kısıtlama kaldırma | Backend Geliştirici | 4 sa | Düzeltme gerekçesi ve yapan kişi kaydediliyor; sayaç ve kısıtlama yeniden hesaplanıyor. |
+| YDA-37 | system_settings: limitlerin yönetici tarafından değiştirilmesi | Backend Geliştirici | 4 sa | Limit değişikliği yeniden başlatma olmadan geçerli oluyor ve audit log'a yazılıyor. |
+| YDA-38 | İstatistik API'leri (tesis, dönem: gün/hafta/ay) | Backend Geliştirici | 8 sa | Artan, rezerve, teslim, no-show, önlenen israf (kg) ve askıda öğün sayıları seed verisiyle elle hesaplananla aynı. |
+| YDA-39 | Yönetici: istatistik paneli (recharts) ve audit log görüntüleme | Frontend Geliştirici | 10 sa | Grafikler tesis ve dönem filtresine göre güncelleniyor. |
+| YDA-40 | Suistimal kuralı ve istatistik doğruluk testleri | Test ve Dokümantasyon Sorumlusu | 5 sa | Kısıtlama sınır değerleri (2., 3., 4. no-show) test edilmiş. |
+
+#### S6 — Test, güvenlik ve hata düzeltmeleri
+
+**Tarih (varsayım):** 22.02.2027 – 07.03.2027 · **Sprint hedefi:** Tüm kabul kriterleri doğrulanmış, sürüm teslime hazır. · **Toplam tahmin:** 38 saat
+
+| ID | Görev | Sorumlu rol | Süre | Kabul kriterleri |
+|---|---|---|---|---|
+| YDA-41 | Postman koleksiyonunun tamamlanması ve Newman ile tek komutla çalıştırılması | Test ve Dokümantasyon Sorumlusu | 6 sa | Tüm uç noktalar en az bir başarılı ve bir başarısız senaryoyla test edilmiş. |
+| YDA-42 | Güvenlik gözden geçirmesi (OWASP API Top 10 kontrol listesi) | Backend Geliştirici | 6 sa | Yetki atlatma (IDOR), brute-force ve hassas veri sızıntısı kontrolleri belgelenmiş. |
+| YDA-43 | Erişilebilirlik ve mobil uyumluluk düzeltmeleri | Frontend Geliştirici | 6 sa | Tüm öğrenci ekranları 360 px genişlikte kullanılabilir. |
+| YDA-44 | Hata düzeltme ve regresyon testi | Proje Lideri | 10 sa | Açık kritik/yüksek öncelikli hata kalmadı. |
+| YDA-45 | Dokümantasyonun son hali, MCP/Skills ve YZ kullanım raporu | Proje Lideri | 6 sa | Yalnızca gerçekten kullanılan araçlar ai-development-log.md kayıtlarına dayanarak listelenmiş. |
+| YDA-46 | Demo hazırlığı ve sunum | Proje Lideri | 4 sa | Uçtan uca demo senaryosu (bkz. §12) prova edilmiş. |
+
+**Toplam:** 46 görev, yaklaşık 284 saat geliştirme eforu (toplantı ve öğrenme süresi hariç).
+
+**"Done" tanımı (tüm görevler için):** Kod incelenmiş ve `main`'e birleştirilmiş, ilgili pytest ve Postman testleri geçiyor, lint temiz, kabul kriterleri test sorumlusu tarafından doğrulanmış, gerekiyorsa doküman güncellenmiş.
+
+---
+
+## 20. Zaman Çizelgesi
+
+> ⚠️ **VARSAYIM:** Tarihler 07.12.2026 başlangıcı ve 2 haftalık sprint varsayımına dayanır. Toplam süre yaklaşık **13 haftadır**. Gerçek teslim tarihi kesinleştiğinde güncellenecektir.
+
+```mermaid
+gantt
+    title Geliştirme Zaman Çizelgesi (VARSAYIM)
+    dateFormat  YYYY-MM-DD
+    axisFormat  %d.%m
+    section Hazırlık
+    S0 Analiz, mimari, DB tasarımı, iskelet :s0, 2026-12-07, 7d
+    section Geliştirme
+    S1 Altyapı + öğrenci doğrulama           :s1, after s0, 14d
+    S2 Dinamik rezervasyon                    :s2, after s1, 14d
+    S3 QR + görevli paneli                    :s3, after s2, 14d
+    S4 Askıda Öğün + yönetici paneli          :s4, after s3, 14d
+    S5 Suistimal + istatistik                 :s5, after s4, 14d
+    section Kapanış
+    S6 Test, güvenlik, hata düzeltme, demo    :s6, after s5, 14d
+```
+
+| Kilometre taşı | Hedef tarih (varsayım) | Çıktı |
+|---|---|---|
+| M0 – Altyapı hazır | 13.12.2026 | Doküman v2.0, çalışan iskelet |
+| M1 – Doğrulanmış giriş | 27.12.2026 | CSV + e-posta doğrulama |
+| M2 – İlk uçtan uca akış | 24.01.2027 | İlan → rezervasyon → QR → teslim |
+| M3 – Tüm özellikler | 21.02.2027 | Askıda Öğün, paneller, istatistik |
+| M4 – Teslim | 07.03.2027 | Test edilmiş sürüm, doküman, demo |
+
+---
+
+## 21. Tahmini Maliyetler
+
+> ⚠️ **VARSAYIM / TAHMİN:** Aşağıdaki tutarlar yaklaşık değerlerdir. Fiyatlar sağlayıcıya, kura ve tarihe göre değişir. Teslimden önce güncel fiyatlarla **doğrulanmalıdır**. Ekip emeği bir akademik proje kapsamında ücretsiz kabul edilmiştir.
+
+### 21.1. Geliştirme Dönemi
+
+| Kalem | Tahmini maliyet | Not |
+|---|---|---|
+| Ekip emeği | 0 TL (yaklaşık 284 saat görev eforu, bkz. §19) | Akademik proje. Ücretli olsaydı en büyük kalem bu olurdu |
+| Geliştirme araçları (Python, Node, Docker Desktop, PostgreSQL, VS Code) | 0 TL | Açık kaynak veya kişisel/eğitim kullanımında ücretsiz |
+| GitHub, Jira (küçük ekip), Postman | 0 TL | Ücretsiz planlar ekip büyüklüğüne yetiyor (planların koşulları doğrulanmalı) |
+| Yapay zekâ kodlama asistanı (Claude Code) | Ekip üyesinin mevcut aboneliği | Kullanıldığı ölçüde §25'te belgelenir |
+| Test cihazları | 0 TL | Ekip üyelerinin telefonları |
+
+### 21.2. Canlı Kullanım (Yıllık, Pilot Ölçeği)
+
+| Kalem | Tahmini aralık | Not |
+|---|---|---|
+| Sunucu (VPS, 2 vCPU / 4 GB RAM) | Aylık ~5–20 USD → yıllık ~60–240 USD | Üniversitenin kendi sunucusu kullanılırsa 0 |
+| Alan adı | Yıllık ~10–20 USD | Üniversite alt alan adı (ör. `yemek.deu.edu.tr`) kullanılırsa 0 |
+| SSL sertifikası | 0 | Let's Encrypt |
+| E-posta gönderimi | 0 – düşük | Üniversite SMTP'si veya ücretsiz katmanlı bir e-posta servisi |
+| Yedekleme depolaması | Yıllık ~0–50 USD | Günlük veritabanı yedeği |
+| Görevli cihazı (tablet/telefon) | Tesis başına tek seferlik ~5.000–10.000 TL | Mevcut cihaz kullanılırsa 0 |
+| Bakım (yarı zamanlı) | Kurumla belirlenecek | Bkz. §22 |
+
+**Özet:** Üniversite altyapısı (sunucu, alan adı, SMTP) kullanılırsa yazılımın doğrudan yıllık maliyeti **sıfıra yakındır**. Başlıca maliyetler cihaz ve bakım emeğidir.
+
+---
+
+## 22. Kazanç ve Sürdürülebilirlik Modeli
+
+Platform **kâr amacı gütmez**. "Kazanç" öncelikle sosyal ve ekonomik faydadır.
+
+### 22.1. Paydaş Bazında Kazanç
+
+| Paydaş | Kazanç |
+|---|---|
+| Öğrenci | %60 indirimli yemek, ihtiyaç sahibine ücretsiz öğün |
+| Yemekhane / üniversite | Atılacak yemekten gelir elde edilmesi (tahsilat yöntemi kurumca belirlenir), imha maliyetinin azalması, üretim planlaması için gerçek israf verisi |
+| Sponsorlar | Ölçülebilir ve şeffaf sosyal sorumluluk raporu (bağışın kaç öğüne dönüştüğü) |
+| Toplum / çevre | Önlenen gıda israfı, SKA 2 ve 12'ye katkı |
+
+### 22.2. Sürdürülebilirlik
+
+| Boyut | Yaklaşım |
+|---|---|
+| Finansal | Üniversite altyapısında barındırma (SKS veya Bilgi İşlem). Askıda Öğün havuzu kurumsal sponsorlar, mezun dernekleri ve sivil toplum kuruluşlarıyla beslenir. TÜBİTAK 2209 gibi öğrenci proje destekleri ve yerel yönetim sosyal destek programlarına başvurulabilir (uygunluk ekipçe doğrulanmalı) |
+| Kurumsal | Yemekhane işletmesinin günlük iş akışına eklenmesi (ilan girişi yaklaşık 1 dakika). Sorumlu birimin (ör. SKS Daire Başkanlığı) belirlenmesi |
+| Teknik | Yaygın ve açık kaynak teknolojiler, migration'larla sürümlenen şema, otomatik testler, güncel dokümantasyon. Ekip değişse de proje devredilebilir |
+| Sosyal | Damgalamayı önleyen gizlilik tasarımı, adil dağıtım kuralları, şeffaf etki raporları |
+| Ölçeklenme | Önce tek kampüs pilotu, ardından diğer DEÜ yerleşkeleri, daha sonra anlaşmalı işletmeler ve diğer üniversiteler (bkz. §26) |
+
+> **Not:** İlk sürümde ödeme alınmadığından indirimli satış gelirinin nasıl tahsil edileceği (ör. mevcut yemekhane kart sistemi) **kurumun kararıdır** ve bu yazılımın kapsamı dışındadır.
+
+---
+
+## 23. Test ve Kalite Güvence Süreci
+
+### 23.1. Test Seviyeleri
+
+| Seviye | Araç | Kapsam | Ne zaman |
+|---|---|---|---|
+| Statik analiz | ruff (Python), oxlint (JS) | Kod stili, olası hatalar, güvenlik kuralları (ruff `S`) | Her commit öncesi |
+| Birim testi | pytest | Servis katmanı: fiyat hesabı, limitler, no-show kuralı, QR doğrulama | Her görevde |
+| Entegrasyon testi | pytest + FastAPI TestClient + gerçek PostgreSQL | API + veritabanı, kısıtlar, transaction'lar | Her görevde |
+| **Eşzamanlılık testi** | pytest + çoklu thread | Aynı porsiyona aynı anda çok sayıda istek, aynı QR'ın eşzamanlı okutulması | S2, S3 |
+| API testi | **Postman** (Newman ile tek komut) | Tüm uç noktalar için başarılı ve başarısız senaryolar | Her sprint sonu |
+| Kabul testi | Elle, §12 senaryoları | Uçtan uca kullanıcı akışları | Sprint değerlendirmesi |
+| Güvenlik kontrolü | OWASP API Security Top 10 kontrol listesi | Yetki atlatma, kimlik doğrulama, hassas veri | S6 |
+
+### 23.2. Kalite Kuralları
+
+- Kod incelemesi olmadan `main`'e birleştirme yapılmaz.
+- Her hata kaydı yeniden üretme adımları, beklenen ve gerçekleşen sonuçla açılır. Düzeltmeyle birlikte bir **regresyon testi** eklenir.
+- Testler sahte verilerle çalışır. Gerçek öğrenci verisi test ortamına alınmaz.
+- Zaman bağımlı kurallar (15 dk, 30 gün) testlerde sabitlenmiş zamanla sınanır.
+
+### 23.3. S0 Test Sonuçları
+
+| Test | Sonuç |
+|---|---|
+| PostgreSQL konteyneri | `healthy`, PostgreSQL 16.16, zaman dilimi UTC |
+| `alembic current` | Veritabanına bağlandı |
+| `pytest` | 2/2 geçti (`/health`, `/health/db`) |
+| Postman koleksiyonu (Newman ile) | 2 istek, 5/5 kontrol geçti |
+| `ruff check` / `ruff format` | Temiz |
+| `npm run lint` (oxlint) / `npm run build` | Temiz / başarılı |
+| Uçtan uca | Vite proxy → FastAPI → PostgreSQL zinciri çalışıyor |
+| CORS | İzinli adres kabul edildi, izinsiz adrese başlık dönmedi |
+| `npm audit` | 0 güvenlik açığı |
+
+S0 sırasında bir sorun tespit edilip düzeltildi: Windows'ta `localhost` önce IPv6 (`::1`) adresine çözümleniyor, Docker ise yalnızca IPv4'te dinliyor. Bu nedenle veritabanı bağlantısı süresiz bekliyordu. Çözüm olarak bağlantı adresi `127.0.0.1` yapıldı ve `connect_timeout` eklendi.
+
+---
+
+## 24. MCP ve Skills Kullanımı
+
+> Bu bölüm yalnızca **gerçekten kullanılan** araçları listeler. Ortamda bağlı olup kullanılmayan araçlar burada yer almaz. Ayrıntılı ve tarihli kayıt: [`docs/ai-development-log.md`](ai-development-log.md).
+
+### 24.1. Tanımlar
+
+- **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
+- **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
+
+### 24.2. Kullanım Durumu (S0 sonu, 07.12.2026)
+
+| Tür | Kullanılan | Açıklama |
+|---|---|---|
+| MCP sunucusu | **Kullanılmadı** | S0 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| Skill | **Kullanılmadı** | S0 boyunca hiçbir Skill çağrılmadı |
+
+Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
+
+---
+
+## 25. Yapay Zekâ Destekli Geliştirme Süreci
+
+### 25.1. Kullanılan Araç
+
+| Araç | Model | Kullanım şekli |
+|---|---|---|
+| Claude Code (Anthropic) – komut satırı ajanı | Claude Sonnet 5.5 | Gereksinim analizi, mimari önerisi, dokümantasyon, kod iskeleti, test ve hata ayıklama |
+
+Claude Code'un S0'da kullanılan **yerleşik araçları**: dosya okuma/yazma/düzenleme, PowerShell komutları (paket kurulumu, Docker, test çalıştırma) ve kullanıcıya soru sorma aracı. Bunlar MCP sunucusu veya Skill değildir.
+
+### 25.2. Çalışma Modeli: İnsan Karar Verir, YZ Önerir ve Uygular
+
+1. **Analiz:** YZ mevcut dokümanı okur, eksik ve çelişkili noktaları listeler.
+2. **Öneri:** YZ seçenekleri gerekçeleriyle sunar.
+3. **Karar:** Teknoloji, mimari, iş kuralı ve kapsam kararlarını **ekip verir**. Örneğin backend için FastAPI seçimi, sponsor modeli, askıda öğün başvuru süreci ve suistimal limitleri ekip tarafından onaylanmıştır.
+4. **Uygulama:** YZ onaylanan kapsamı uygular. Sprint dışı özellik eklemez.
+5. **Doğrulama:** Her adım gerçek komutlarla test edilir (pytest, lint, build, uçtan uca istek). Sonuçlar olduğu gibi raporlanır.
+6. **İnceleme:** YZ'nin ürettiği kod, diğer kodlar gibi pull request incelemesinden geçer.
+
+### 25.3. Dürüstlük ve Sınırlar
+
+- YZ çıktısı hatalı olabilir. Bu nedenle her çıktı testle doğrulanır ve ekip tarafından incelenir.
+- Dokümanda doğrulanmamış istatistik ve kaynak kullanılmaz. Kaynaklar ekip tarafından doğrulanır (bkz. §2.0).
+- Kesinleşmemiş bilgiler (ekip, tarih, maliyet) **VARSAYIM** olarak işaretlenir.
+- Kullanılmayan araçlar kullanılmış gibi gösterilmez (bkz. §24).
+
+### 25.4. S0'dan Örnekler
+
+| Durum | YZ'nin katkısı | İnsan kararı |
+|---|---|---|
+| PDF'in 7.5'te kesik olduğunun tespiti | PDF metni çıkarıldı (`pypdf`), içindekilerle karşılaştırıldı | Eksik bölümlerin yeniden yazılması onaylandı |
+| İlk teknoloji önerisi (NestJS/TypeScript) | Seçenekler sunuldu | Ekip FastAPI + React (JS) yığınını belirledi. Öneri buna göre değiştirildi |
+| Veritabanı bağlantısının takılması | Yığın dökümüyle psycopg bağlantısında takıldığı bulundu, IPv6/IPv4 farkı tespit edilip düzeltildi | — |
+| Durum modelindeki tutarsızlık (`AVAILABLE`, `CONFIRMED`) | Sadeleştirilmiş model önerildi | Onaylandı |
+
+---
+
+## 26. Kapsam Dışı Konular ve Gelecek Sürümler
+
+| Özellik | v1.0 bölümü | Neden ertelendi |
+|---|---|---|
+| Push bildirim / anlık arz bildirimi | §11 | Ek altyapı (web push, servis çalışanı) gerektirir. İlk sürümde liste görünümü yeterli |
+| Harita ile yemek keşfi | §12 | Tek kampüs pilotunda düşük katma değer |
+| Sponsor paneli | §5.4 | Ödeme ve hesap yönetimi gerektirir. Veritabanı buna hazır (`sponsors.user_id`) |
+| Öğrenci bağışı (askıda öğün oluşturma) | §4.2 | Ödeme altyapısı gerektirir |
+| Ödeme entegrasyonu | §7.2 | Kapsam dışı (proje kararı) |
+| Kampüs dışı anlaşmalı işletmeler | §1.2, §1.4 | Pilot sonrası ölçeklenme |
+| Üniversite SSO/OBS entegrasyonu | §6.3 | Üniversite iş birliği gerektirir |
+| Yemek görseli | §7.1 | Dosya depolama ve moderasyon karmaşıklığı |
+| Öğrenci geri bildirimi / puanlama | §5.1 | Çekirdek akış önceliklendirildi |
+| Native mobil uygulama | — | Mobil uyumlu web arayüzü ilk sürüm için yeterli |
+| Yemek fazlası tahmini (makine öğrenmesi) | — | Önce gerçek veri birikmeli (§11 verileri buna temel olur) |
+
+---
+
+## 27. Sonuç
+
+Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencilerin yemeğe erişim sorunu gibi birbirine bağlı iki kamusal sorunu tek bir dijital akışta buluşturur. Proje bir stok takip sistemi değildir. Gün sonunda **gerçekten kalan** yemeği, **doğrulanmış** öğrencilere **adil** ve **güvenli** biçimde ulaştıran ve ihtiyaç sahibi öğrencilere **onurlu** bir destek kanalı açan bir sosyal etki platformudur.
+
+İlk sürüm bilinçli olarak dar tutulmuştur: ödeme, bildirim ve harita yoktur. Bu sayede çekirdek akış sağlam kurulabilir: anlık arz, 15 dakikalık rezervasyon, tek kullanımlık QR, Askıda Öğün havuzu ve ölçülebilir etki raporları. Ürettiği veriler hem üniversitenin üretim planlamasına hem de sponsorların şeffaf raporlamasına temel olacaktır.
+
+---
+
+## Ek A: v1.0 → v2.0 Değişiklik Kaydı
+
+| # | Konu | v1.0 (PDF) | v2.0 | Gerekçe |
+|---|---|---|---|---|
+| A1 | Proje adı | Kampüs ve Şehir İçi Dinamik Yemek İsrafı & Askıda Öğün Ağı | Dinamik Yemek İsrafı ve Askıda Öğün Ağı | Kapsam DEÜ ile sınırlandı |
+| A2 | Kapsam | Yemekhaneler + kampüs çevresi anlaşmalı işletmeler | Yalnızca DEÜ yemekhaneleri | Pilot odaklı ilk sürüm |
+| A3 | Roller | 4 rol (sponsor dahil, giriş yapan) | 3 giriş yapan rol. Sponsor giriş yapmayan bir kayıt, verisini yönetici girer | Ödeme yok. Mimari ileride sponsor paneline uygun |
+| A4 | Askıda öğün kaynağı | Öğrenci, destekçi veya sponsor | Yalnızca sponsor/destekçi (yönetici girer) | Ödeme altyapısı yok |
+| A5 | Askıda öğün hak sahipliği | Tanımsız | Başvuru + yönetici onayı + geçerlilik süresi, geçmiş korunur | Proje kararı |
+| A6 | Doğrulama | 4 yöntem değerlendirilebilir | CSV öğrenci listesi + üniversite e-postasına kod | Proje kararı |
+| A7 | Rezervasyon süresi | Belirtilmemiş | 15 dakika, sonra otomatik iptal | Proje gereksinimi |
+| A8 | Rezervasyon durumları | 7 durum (AVAILABLE, CONFIRMED, NO_SHOW dahil) | İlan: ACTIVE/SOLD_OUT/CLOSED. Rezervasyon: RESERVED/PICKED_UP/CANCELLED/EXPIRED + mazeret alanı | Tekrar eden ve yanlış seviyedeki durumlar ayrıştırıldı |
+| A9 | Ödeme | İndirimli fiyat (tahsilat tanımsız) | Fiyat gösterilir ve kaydedilir. Ödeme ve kasada tahsilat kapsam dışı | Proje kararı |
+| A10 | İndirim oranı | Görevli girer | Sistem ayarı (%60), backend hesaplar | Tutarlılık, suistimal önleme |
+| A11 | Bildirim ve harita | Var (§4.1, §11, §12) | Gelecek sürüm | Gereksiz karmaşıklıktan kaçınma |
+| A12 | Yemek görseli | Var | Gelecek sürüm | Dosya depolama karmaşıklığı |
+| A13 | Suistimal kuralları | Başlık var, içerik yok | 1 aktif, günde 2, 30 günde 3 no-show → 7 gün, günde 1 askıda öğün. Yönetici değiştirebilir | Proje kararı |
+| A14 | No-show düzeltme | Yok | Yönetici mazeret kabul edebilir, kayıt silinmez | Proje kararı |
+| A15 | Porsiyon ağırlığı | Yok | `portion_weight_kg` (varsayılan 0,4 kg) | "Önlenen israf" ölçümü için gerekli |
+| A16 | §7.5 son madde | "Görevli stok miktarını gün…" (kesik) | Porsiyon yalnızca artırılabilir, erken kapatma ve iptal kuralları eklendi | PDF kesik. Niyet en yakın şekilde tamamlandı, **ekip onayına açık** |
+| A17 | §8–§28 | Yalnızca içindekilerde başlık (metin yok) | Yeniden yazıldı (bkz. Ek B) | PDF kesik |
+
+## Ek B: v1.0 İçindekiler Eşlemesi
+
+v1.0 içindekilerinde bulunan ancak metni PDF'te yer almayan başlıkların v2.0'daki karşılıkları:
+
+| v1.0 başlığı | v2.0 karşılığı |
+|---|---|
+| 8. Askıda Öğün Sistemi | §9 |
+| 9. QR Kodlu Teslimat Sistemi | §8 |
+| 10. Suistimal Önleme ve Adil Kullanım | §10.1–10.2 |
+| 11. Anlık Arz ve Bildirim Sistemi | §2.3 (anlık arz), §26 (bildirim) |
+| 12. Harita ve Yemek Keşif Sistemi | §26 |
+| 13. Yönetim Panelleri | §5.5 |
+| 14. Kullanıcı Senaryoları | §12 |
+| 15. Sistem Mimarisi | §14 |
+| 16. Veritabanı Tasarımı | §15 |
+| 17. API Tasarımı | §16 |
+| 18. UI/UX Tasarımı | §14.4 |
+| 19. Güvenlik ve KVKK | §10.3–10.4 |
+| 20. İstatistik ve Veri Analizi | §11 |
+| 21. İş Modeli ve Sürdürülebilirlik | §22 |
+| 22. Sosyal Etki ve Performans Metrikleri | §11 |
+| 23. İş Kuralları | §7, §8.3–8.4, §9, §10.1 |
+| 24. Hata Senaryoları | §8.5 |
+| 25. Test Stratejisi | §23 |
+| 26. Geliştirme Yol Haritası | §19, §20 |
+| 27. Gelecekte Eklenebilecek Özellikler | §26 |
+| 28. Sonuç | §27 |

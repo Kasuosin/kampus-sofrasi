@@ -1,0 +1,146 @@
+﻿Issue Id,Issue Type,Summary,Epic,Sprint,Labels,Original Estimate,Description
+EPIC-S0,Epic,"S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",,,,,
+EPIC-S1,Epic,S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,,,,,
+EPIC-S2,Epic,S2 – Dinamik yemek rezervasyonu,,,,,
+EPIC-S3,Epic,S3 – QR kod sistemi + yemekhane görevlisi paneli,,,,,
+EPIC-S4,Epic,S4 – Askıda Öğün + yönetici paneli,,,,,
+EPIC-S5,Epic,S5 – Suistimal önleme + istatistik ve raporlama,,,,,
+EPIC-S6,Epic,"S6 – Test, güvenlik ve hata düzeltmeleri",,,,,
+YDA-1,Task,PDF dokümanını Markdown'a aktarma ve eksik bölümleri tamamlama,"S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,PL,10h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: PDF'teki tüm gereksinimler korunmuş; istenen 21 başlık mevcut; değişiklikler Ek A'da listelenmiş."
+YDA-2,Task,"Git deposu, .gitignore ve .env.example hazırlığı","S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,PL,2h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: .env dosyaları Git'te izlenmiyor; .env.example dosyaları gizli bilgi içermiyor."
+YDA-3,Task,Docker ile PostgreSQL 16 ortamı,"S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,BE,2h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: docker compose up -d sonrası konteyner 'healthy'; port yalnızca 127.0.0.1'de açık."
+YDA-4,Task,"FastAPI iskeleti, ayarlar, DB bağlantısı ve Alembic kurulumu","S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,BE,5h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: /api/v1/health ve /api/v1/health/db 200 döner; alembic current veritabanına bağlanır; pytest geçer."
+YDA-5,Task,React + Vite + Tailwind iskeleti ve backend sağlık kontrolü ekranı,"S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,FE,4h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: npm run build hatasız; geliştirme sunucusu açılıyor; ana sayfa backend durumunu gösteriyor."
+YDA-6,Task,Postman koleksiyon iskeleti ve ortam dosyası,"S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,QA,2h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Sağlık kontrolü istekleri testleriyle birlikte koleksiyonda; ortam dosyasında gizli bilgi yok."
+YDA-7,Task,"Jira projesi, epic'ler ve sprintlerin oluşturulması (CSV içe aktarma)","S0 – Gereksinim analizi, teknik mimari, veritabanı tasarımı",S0,PL,2h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: Jira'da 7 sprint ve tüm görevler görünüyor; roller etiket olarak atanmış."
+YDA-8,Task,"Kullanıcı, öğrenci listesi, doğrulama kodu ve refresh token modelleri + ilk migration",S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: alembic upgrade head boş veritabanında hatasız; downgrade geri alıyor; kısıtlar şemadaki gibi."
+YDA-9,Task,Yönetici için öğrenci listesi CSV içe aktarma servisi,S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Geçerli satırlar eklenir/güncellenir; hatalı satırlar satır numarasıyla raporlanır; tekrar yükleme kopya oluşturmaz."
+YDA-10,Task,Öğrenci kaydı: numara listede mi kontrolü + e-posta doğrulama kodu,S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Listede olmayan numara reddedilir; kod 10 dk geçerli, en fazla 5 deneme; doğrulanmayan hesap giriş yapamaz."
+YDA-11,Task,"Giriş, JWT access/refresh, çıkış ve rol bazlı yetki bağımlılıkları",S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Yanlış parola 401; pasif/doğrulanmamış hesap 403; refresh token iptal edilebiliyor; rol dışı uç noktaya 403."
+YDA-12,Task,Örnek (sahte) öğrenci CSV'si ve seed betiği,S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,BE,3h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Gerçek kişi verisi yok; seed ile 1 yönetici, 1 görevli, 1 yemekhane ve örnek öğrenciler oluşuyor."
+YDA-13,Task,"Kayıt, e-posta doğrulama ve giriş sayfaları + AuthContext + korumalı rotalar",S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,FE,10h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Akış uçtan uca çalışıyor; rol bazlı yönlendirme yapılıyor; hata mesajları Türkçe ve anlaşılır."
+YDA-14,Task,Kimlik doğrulama için pytest ve Postman testleri,S1 – Backend altyapısı + öğrenci kayıt ve doğrulama,S1,QA,6h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Başarılı ve başarısız tüm senaryolar test edilmiş; testler CI'da olmadan yerelde geçiyor."
+YDA-15,Task,"Yemekhane, görevli ataması, ilan ve rezervasyon modelleri + migration",S2 – Dinamik yemek rezervasyonu,S2,BE,5h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: CHECK (0 <= kalan <= toplam) ve öğrenci başına tek aktif rezervasyon kısmi unique index mevcut."
+YDA-16,Task,Görevli ilan oluşturma (indirimli fiyat backend'de hesaplanır),S2 – Dinamik yemek rezervasyonu,S2,BE,5h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Görevli yalnızca atandığı yemekhanede ilan açabiliyor; fiyat = normal × (1 − 0,60), 2 ondalık."
+YDA-17,Task,Atomik rezervasyon servisi (koşullu UPDATE) + günlük limit + aktif kısıtlama kontrolü,S2 – Dinamik yemek rezervasyonu,S2,BE,10h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Aynı anda 50 istek ile 10 porsiyona tam 10 başarılı rezervasyon; 2. aktif rezervasyon ve günlük 3. rezervasyon reddedilir."
+YDA-18,Task,Rezervasyon iptali ve APScheduler ile 15 dk süre aşımı işi,S2 – Dinamik yemek rezervasyonu,S2,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Süresi dolan rezervasyon 1 dk içinde EXPIRED olur ve porsiyon ilana geri döner; iş tekrar çalışınca çift iade olmaz."
+YDA-19,Task,"Öğrenci: ilan listesi, ilan detayı, rezervasyon ve geri sayım ekranı",S2 – Dinamik yemek rezervasyonu,S2,FE,10h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Kalan porsiyon ve indirimli fiyat görünüyor; geri sayım sunucudaki expires_at değerine göre."
+YDA-20,Task,Görevli: ilan oluşturma formu,S2 – Dinamik yemek rezervasyonu,S2,FE,5h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Zorunlu alanlar doğrulanıyor; indirimli fiyat önizlemesi gösteriliyor."
+YDA-21,Task,Eşzamanlılık ve süre aşımı testleri (pytest) + Postman,S2 – Dinamik yemek rezervasyonu,S2,QA,6h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Fazla rezervasyon (overbooking) testi her çalıştırmada geçiyor."
+YDA-22,Task,"QR token üretimi (token_urlsafe, SHA-256 özeti) ve qr_tokens tablosu",S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,BE,5h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: QR içinde kişisel veri yok; veritabanında yalnızca özet var; token tahmin edilemez (256 bit)."
+YDA-23,Task,QR doğrulama ve teslimat (atomik tek kullanım),S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Geçerli QR 1 kez kabul edilir; tekrar, süresi dolmuş, geçersiz veya başka yemekhanenin QR'ı açık bir hata koduyla reddedilir."
+YDA-24,Task,Öğrenci: QR kod gösterimi (qrcode.react),S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,FE,3h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: QR ve kalan süre görünüyor; süre bitince QR gizleniyor."
+YDA-25,Task,Görevli: kamera ile QR okuma (html5-qrcode) + elle kod girişi,S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,FE,8h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Okutma sonucu net (başarılı/neden reddedildi); kamera yoksa elle giriş çalışıyor."
+YDA-26,Task,Görevli: günlük ilan ve teslimat takip ekranı,S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,FE,6h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Rezerve, teslim edilen ve süresi dolan sayıları anlık güncelleniyor."
+YDA-27,Task,QR güvenlik ve tekrar kullanım testleri,S3 – QR kod sistemi + yemekhane görevlisi paneli,S3,QA,5h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Aynı QR ile eşzamanlı 2 okutmada yalnızca 1 teslimat kaydı oluşuyor."
+YDA-28,Task,"Sponsor, bağış, askıda öğün birimi ve başvuru modelleri + migration",S4 – Askıda Öğün + yönetici paneli,S4,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Her bağış N adet askıda öğün birimi üretir; sponsor tablosunda ileride kullanılacak user_id alanı mevcut."
+YDA-29,Task,Askıda Öğün başvurusu ve yönetici onay/ret (geçmiş korunur),S4 – Askıda Öğün + yönetici paneli,S4,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Başvuru ve kararlar silinmez; gerekçe yalnızca yöneticiye görünür; onaylı öğrenci hak kazanır."
+YDA-30,Task,"Askıda öğün talebi (FOR UPDATE SKIP LOCKED), QR ve teslimat",S4 – Askıda Öğün + yönetici paneli,S4,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Günde en fazla 1; süresi dolan talep birimi havuza döner; kullanılmış öğün tekrar kullanılamaz."
+YDA-31,Task,"Yönetici API'leri: kullanıcı, yemekhane, görevli ataması, sponsor/bağış girişi",S4 – Askıda Öğün + yönetici paneli,S4,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Tüm yönetici işlemleri audit_logs tablosuna yazılıyor."
+YDA-32,Task,"Öğrenci: Askıda Öğün başvurusu, durum ve talep ekranları",S4 – Askıda Öğün + yönetici paneli,S4,FE,6h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Başvuru durumu (beklemede/onaylandı/reddedildi) açıkça görünüyor."
+YDA-33,Task,"Yönetici paneli: kullanıcı, yemekhane, başvuru ve bağış yönetimi",S4 – Askıda Öğün + yönetici paneli,S4,FE,12h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Listeleme, filtreleme ve onay/ret işlemleri çalışıyor."
+YDA-34,Task,Askıda Öğün uçtan uca testleri,S4 – Askıda Öğün + yönetici paneli,S4,QA,5h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Bağış → başvuru → onay → talep → QR → teslim akışı Postman ile otomatik doğrulanıyor."
+YDA-35,Task,"No-show sayacı, 30 gün/3 kez → 7 gün kısıtlama işi",S5 – Suistimal önleme + istatistik ve raporlama,S5,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Yalnızca mazeretsiz süre aşımları sayılıyor; kısıtlama otomatik başlıyor ve süresi bitince kalkıyor."
+YDA-36,Task,Yönetici: no-show düzeltme (mazeretli sayma) ve kısıtlama kaldırma,S5 – Suistimal önleme + istatistik ve raporlama,S5,BE,4h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Düzeltme gerekçesi ve yapan kişi kaydediliyor; sayaç ve kısıtlama yeniden hesaplanıyor."
+YDA-37,Task,system_settings: limitlerin yönetici tarafından değiştirilmesi,S5 – Suistimal önleme + istatistik ve raporlama,S5,BE,4h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Limit değişikliği yeniden başlatma olmadan geçerli oluyor ve audit log'a yazılıyor."
+YDA-38,Task,"İstatistik API'leri (tesis, dönem: gün/hafta/ay)",S5 – Suistimal önleme + istatistik ve raporlama,S5,BE,8h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Artan, rezerve, teslim, no-show, önlenen israf (kg) ve askıda öğün sayıları seed verisiyle elle hesaplananla aynı."
+YDA-39,Task,Yönetici: istatistik paneli (recharts) ve audit log görüntüleme,S5 – Suistimal önleme + istatistik ve raporlama,S5,FE,10h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Grafikler tesis ve dönem filtresine göre güncelleniyor."
+YDA-40,Task,Suistimal kuralı ve istatistik doğruluk testleri,S5 – Suistimal önleme + istatistik ve raporlama,S5,QA,5h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Kısıtlama sınır değerleri (2., 3., 4. no-show) test edilmiş."
+YDA-41,Task,Postman koleksiyonunun tamamlanması ve Newman ile tek komutla çalıştırılması,"S6 – Test, güvenlik ve hata düzeltmeleri",S6,QA,6h,"Sorumlu rol: Test ve Dokümantasyon Sorumlusu
+
+Kabul kriterleri: Tüm uç noktalar en az bir başarılı ve bir başarısız senaryoyla test edilmiş."
+YDA-42,Task,Güvenlik gözden geçirmesi (OWASP API Top 10 kontrol listesi),"S6 – Test, güvenlik ve hata düzeltmeleri",S6,BE,6h,"Sorumlu rol: Backend Geliştirici
+
+Kabul kriterleri: Yetki atlatma (IDOR), brute-force ve hassas veri sızıntısı kontrolleri belgelenmiş."
+YDA-43,Task,Erişilebilirlik ve mobil uyumluluk düzeltmeleri,"S6 – Test, güvenlik ve hata düzeltmeleri",S6,FE,6h,"Sorumlu rol: Frontend Geliştirici
+
+Kabul kriterleri: Tüm öğrenci ekranları 360 px genişlikte kullanılabilir."
+YDA-44,Task,Hata düzeltme ve regresyon testi,"S6 – Test, güvenlik ve hata düzeltmeleri",S6,PL,10h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: Açık kritik/yüksek öncelikli hata kalmadı."
+YDA-45,Task,"Dokümantasyonun son hali, MCP/Skills ve YZ kullanım raporu","S6 – Test, güvenlik ve hata düzeltmeleri",S6,PL,6h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: Yalnızca gerçekten kullanılan araçlar ai-development-log.md kayıtlarına dayanarak listelenmiş."
+YDA-46,Task,Demo hazırlığı ve sunum,"S6 – Test, güvenlik ve hata düzeltmeleri",S6,PL,4h,"Sorumlu rol: Proje Lideri
+
+Kabul kriterleri: Uçtan uca demo senaryosu (bkz. §12) prova edilmiş."

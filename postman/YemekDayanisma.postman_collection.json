@@ -1,0 +1,48 @@
+{
+  "info": {
+    "name": "Yemek Dayanışma API",
+    "description": "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – API testleri. Her sprintte yeni klasörler eklenir. Ortam: postman/local.postman_environment.json",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Health",
+      "item": [
+        {
+          "name": "API health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.test('status ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Database health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health/db" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('PostgreSQL 16', () => pm.expect(body.server_version).to.match(/^16/));",
+                  "pm.test('Zaman dilimi UTC', () => pm.expect(body.timezone).to.eql('UTC'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

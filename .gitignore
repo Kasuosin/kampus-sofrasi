@@ -1,0 +1,34 @@
+# --- Gizli bilgiler (ASLA commit edilmez) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# --- Node / Frontend ---
+node_modules/
+dist/
+*.local
+
+# --- Gerçek öğrenci verileri (yalnızca örnek veri repoda tutulur) ---
+backend/data/
+!backend/scripts/sample_students.csv
+
+# --- Editör / işletim sistemi ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log

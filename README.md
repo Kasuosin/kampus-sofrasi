@@ -1,0 +1,74 @@
+# Dinamik Yemek İsrafı ve Askıda Öğün Ağı
+
+Dokuz Eylül Üniversitesi yemekhanelerinde gün sonunda artan yemekleri doğrulanmış öğrencilere **%60 indirimle** ulaştıran ve ihtiyaç sahibi öğrencilere **Askıda Öğün** desteği sağlayan bir sosyal fayda platformu.
+
+📄 Ayrıntılı gereksinimler, mimari, veritabanı tasarımı ve sprint planı: [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md)
+
+| Katman | Teknoloji |
+|---|---|
+| Backend | Python, FastAPI, SQLAlchemy (senkron), Alembic, APScheduler |
+| Frontend | React (JavaScript), Vite, Tailwind CSS |
+| Veritabanı | PostgreSQL 16 (Docker) |
+| Test | pytest, Postman |
+
+## Gereksinimler
+
+- Docker Desktop
+- Python 3.12+ (geliştirmede 3.14 kullanılıyor)
+- Node.js 20+ ve npm
+
+## Kurulum
+
+```bash
+# 1) Ortam dosyaları (gerçek parolaları yalnızca .env dosyalarına yazın; Git'e eklenmez)
+cp .env.example .env
+cp backend/.env.example backend/.env       # POSTGRES_PASSWORD ile aynı parolayı DATABASE_URL'e yazın
+cp frontend/.env.example frontend/.env.local
+
+# 2) Veritabanı
+docker compose up -d                        # durum: docker compose ps  -> healthy
+
+# 3) Backend
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+# 4) Frontend (yeni terminal)
+cd frontend
+npm install
+npm run dev                                  # http://localhost:5173
+```
+
+> **Windows notu:** Veritabanı adresinde `localhost` yerine `127.0.0.1` kullanın. `localhost` önce IPv6 (`::1`) adresine çözülür. Docker ise yalnızca IPv4'te dinler, bu yüzden bağlantı zaman aşımına kadar bekler.
+
+## Doğrulama
+
+| Komut | Beklenen |
+|---|---|
+| `curl http://127.0.0.1:8000/api/v1/health` | `{"status":"ok"}` |
+| `curl http://127.0.0.1:8000/api/v1/health/db` | PostgreSQL sürümü ve `UTC` |
+| `cd backend && pytest` | Tüm testler geçer |
+| `cd backend && ruff check app tests alembic` | Temiz |
+| `cd frontend && npm run lint && npm run build` | Temiz / başarılı |
+| http://localhost:5173 | Backend ve PostgreSQL "Çalışıyor" |
+| http://127.0.0.1:8000/docs | API dokümantasyonu (yalnızca `DEBUG=true`) |
+
+**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın.
+
+## Proje Yapısı
+
+```
+backend/    FastAPI uygulaması (app/), Alembic migration'ları, pytest testleri
+frontend/   React + Vite + Tailwind arayüzü
+postman/    API test koleksiyonu
+docs/       Proje dokümantasyonu, Jira içe aktarma dosyası, YZ kullanım kaydı, orijinal PDF
+```
+
+## Katkı Kuralları
+
+- Dal adı Jira kimliğini içerir: `feature/YDA-17-atomik-rezervasyon`
+- `main` dalına doğrudan commit yapılmaz. Pull request ve en az 1 inceleme gerekir.
+- `.env` dosyaları ve gerçek öğrenci verileri **asla** commit edilmez.
