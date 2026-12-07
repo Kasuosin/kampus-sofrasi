@@ -45,6 +45,31 @@ class QrKind(StrEnum):
     SUSPENDED_MEAL = "SUSPENDED_MEAL"  # S4: askıda öğün QR'ı
 
 
+class SupportApplicationStatus(StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"  # onayın geçerlilik tarihi geçti (zamanlayıcı)
+
+
+class SponsorType(StrEnum):
+    INDIVIDUAL = "INDIVIDUAL"
+    CORPORATE = "CORPORATE"
+
+
+class SuspendedMealStatus(StrEnum):
+    AVAILABLE = "AVAILABLE"  # havuzda
+    ALLOCATED = "ALLOCATED"  # bir öğrencinin aktif talebine ayrıldı (QR süresi boyunca)
+    USED = "USED"  # teslim edildi
+
+
+class ClaimStatus(StrEnum):
+    CLAIMED = "CLAIMED"  # QR aktif
+    USED = "USED"
+    EXPIRED = "EXPIRED"  # QR süresi doldu → öğün havuza döner (no-show SAYILMAZ)
+    CANCELLED = "CANCELLED"  # öğrenci iptal etti → öğün havuza döner
+
+
 class CancelReason(StrEnum):
     STUDENT = "STUDENT"  # günlük limite SAYILIR
     STAFF = "STAFF"  # sayılmaz

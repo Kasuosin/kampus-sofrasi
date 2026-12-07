@@ -7,6 +7,7 @@
 - E-postalar gerçek gönderilmez; sahte bir "outbox"ta toplanır.
 """
 
+import json
 import os
 import re
 from pathlib import Path
@@ -96,7 +97,7 @@ def clean_tables():
         for key, rule in RULES.items():
             conn.execute(
                 text("INSERT INTO system_settings (key, value) VALUES (:k, CAST(:v AS jsonb))"),
-                {"k": key, "v": str(rule.default)},
+                {"k": key, "v": json.dumps(rule.default)},
             )
     yield
 

@@ -4,7 +4,7 @@ Kullanım (backend klasöründe, sanal ortam aktifken):
     python -m scripts.seed
 
 - 1 yönetici ve 1 yemekhane görevlisi hesabı oluşturur (varsa dokunmaz).
-- 3 ÖRNEK yemekhane oluşturur ve görevliyi ilkine atar.
+- 3 ÖRNEK yemekhane (örnek servis saatleriyle) oluşturur ve görevliyi ilkine atar.
 - scripts/sample_students.csv dosyasındaki SAHTE öğrenci listesini içe aktarır.
 Parolalar .env'deki SEED_*_PASSWORD değerlerinden alınır; boşsa rastgele üretilip
 BİR KEZ yazdırılır.
@@ -12,6 +12,7 @@ BİR KEZ yazdırılır.
 
 import os
 import secrets
+from datetime import time
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -19,7 +20,14 @@ from sqlalchemy import func, select
 from app.core.config import BACKEND_ENV_FILE, get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
-from app.models import Cafeteria, StaffAssignment, User, UserRole, UserStatus
+from app.models import (
+    Cafeteria,
+    CafeteriaServiceWindow,
+    StaffAssignment,
+    User,
+    UserRole,
+    UserStatus,
+)
 from app.services.registry_import import import_students_csv
 
 SAMPLE_CSV = Path(__file__).with_name("sample_students.csv")
@@ -99,6 +107,16 @@ def main() -> None:
                 db.add(cafe)
                 db.flush()
                 print(f"+ yemekhane {name}")
+            if not cafe.service_windows:  # ÖRNEK servis saatleri (TR); yönetici değiştirebilir
+                cafe.service_windows.append(
+                    CafeteriaServiceWindow(label="Öğle", start_time=time(11, 30), end_time=time(14))
+                )
+                cafe.service_windows.append(
+                    CafeteriaServiceWindow(
+                        label="Akşam", start_time=time(17), end_time=time(19, 30)
+                    )
+                )
+                print(f"+ {name}: servis saatleri 11:30-14:00, 17:00-19:30")
             first = first or cafe
         if db.get(StaffAssignment, (staff.id, first.id)) is None:
             db.add(StaffAssignment(user_id=staff.id, cafeteria_id=first.id))

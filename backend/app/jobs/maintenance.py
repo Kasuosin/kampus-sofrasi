@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from app.core import time as clock
 from app.core.database import SessionLocal
-from app.services import reservations
+from app.services import reservations, support
 
 logger = logging.getLogger("app.jobs")
 
@@ -28,7 +28,13 @@ def run_maintenance(now: datetime | None = None) -> dict:
         acquired = db.scalar(select(func.pg_try_advisory_xact_lock(MAINTENANCE_LOCK_KEY)))
         if not acquired:
             db.rollback()
-            return {"skipped": True, "expired": 0, "closed": 0}
+            return {
+                "skipped": True,
+                "expired": 0,
+                "closed": 0,
+                "claims_expired": 0,
+                "approvals_expired": 0,
+            }
         expired = 0
         while True:  # büyük birikimlerde toplu (500'lük) işle
             n = reservations.expire_due(db, now)
@@ -36,7 +42,27 @@ def run_maintenance(now: datetime | None = None) -> dict:
             if n < 500:
                 break
         closed = reservations.close_finished_listings(db, now)
+        claims_expired = 0
+        while True:  # askıda öğün kodları: süre dolunca öğün havuza döner
+            n = support.expire_due_claims(db, now)
+            claims_expired += n
+            if n < 500:
+                break
+        approvals_expired = support.expire_approvals(db, now)
         db.commit()  # advisory xact lock da burada serbest kalır
-    if expired or closed:
-        logger.info("Bakım: %d rezervasyon süresi doldu, %d ilan kapandı", expired, closed)
-    return {"skipped": False, "expired": expired, "closed": closed}
+    if expired or closed or claims_expired or approvals_expired:
+        logger.info(
+            "Bakım: %d rezervasyon süresi doldu, %d ilan kapandı, %d askıda öğün kodu doldu, "
+            "%d onayın süresi bitti",
+            expired,
+            closed,
+            claims_expired,
+            approvals_expired,
+        )
+    return {
+        "skipped": False,
+        "expired": expired,
+        "closed": closed,
+        "claims_expired": claims_expired,
+        "approvals_expired": approvals_expired,
+    }

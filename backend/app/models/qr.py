@@ -20,8 +20,11 @@ class QrToken(UUIDPrimaryKeyMixin, Base):
 
     __tablename__ = "qr_tokens"
     __table_args__ = (
+        # Her QR ya bir rezervasyona ya da bir askıda öğün talebine bağlıdır (ikisine birden değil)
         CheckConstraint(
-            "kind <> 'RESERVATION' OR reservation_id IS NOT NULL", name="reservation_required"
+            "(kind = 'RESERVATION' AND reservation_id IS NOT NULL AND claim_id IS NULL)"
+            " OR (kind = 'SUSPENDED_MEAL' AND claim_id IS NOT NULL AND reservation_id IS NULL)",
+            name="subject_by_kind",
         ),
         CheckConstraint("used_at IS NULL OR used_by IS NOT NULL", name="used_by_required"),
         # Kısa kod yalnızca KULLANILABİLİR QR'lar arasında benzersiz olmalıdır (40 bit)
@@ -37,6 +40,9 @@ class QrToken(UUIDPrimaryKeyMixin, Base):
     kind: Mapped[QrKind] = mapped_column(str_enum(QrKind, "qr_kind"), nullable=False)
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("reservations.id", ondelete="RESTRICT"), unique=True
+    )
+    claim_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("suspended_meal_claims.id", ondelete="RESTRICT"), unique=True
     )
     cafeteria_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("cafeterias.id", ondelete="RESTRICT"), nullable=False

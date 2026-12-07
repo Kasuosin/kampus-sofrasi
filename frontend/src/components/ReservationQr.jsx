@@ -5,22 +5,23 @@ import { getReservationQr } from '../api/meals'
 import { errorMessage } from '../utils/errors'
 
 /**
- * Aktif rezervasyonun teslimat QR'ı. QR yalnızca rastgele bir token içerir (kişisel veri yok).
+ * Teslimat QR'ı (indirimli rezervasyon veya askıda öğün; loadQr ile kaynak seçilir).
+ * QR yalnızca rastgele bir token içerir (kişisel veri yok).
  * Süre dolunca QR gizlenir; geçerlilik sunucu tarafından da ayrıca kontrol edilir.
  */
-export default function ReservationQr({ reservationId, expired }) {
+export default function ReservationQr({ reservationId, expired, loadQr = getReservationQr }) {
   const [qr, setQr] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
-    getReservationQr(reservationId)
+    loadQr(reservationId)
       .then((data) => active && setQr(data))
       .catch((err) => active && setError(errorMessage(err)))
     return () => {
       active = false
     }
-  }, [reservationId])
+  }, [reservationId, loadQr])
 
   if (error) {
     return <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>

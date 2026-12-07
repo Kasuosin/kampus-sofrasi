@@ -3,10 +3,8 @@
 import uuid
 
 from fastapi import APIRouter, Request, status
-from sqlalchemy import select
 
 from app.deps import DbSession, StaffUser, client_ip
-from app.models import User
 from app.schemas.meals import (
     AddPortions,
     DeliveryHistoryItem,
@@ -70,35 +68,22 @@ def verify_delivery(body: DeliveryVerify, request: Request, db: DbSession, staff
     delivery = qr_service.verify_and_deliver(
         db, staff, body.cafeteria_id, body.code, client_ip(request)
     )
-    r = delivery.reservation
+    # Yanıt, indirimli rezervasyon ve askıda öğün için BİREBİR aynıdır (dok. §9.4)
     return DeliveryOut(
-        reservation_id=r.id,
-        meal_name=r.listing.name,
-        price=r.price_snapshot,
+        delivery_id=delivery.delivery_id,
         delivered_at=delivery.delivered_at,
-        message=f"Teslim edilebilir: {r.listing.name}",
+        message="Teslim edilebilir: 1 porsiyon",
     )
 
 
 @router.get("/deliveries", response_model=list[DeliveryHistoryItem])
 def delivery_history(cafeteria_id: uuid.UUID, db: DbSession, staff: StaffUser):
-    """Bugünün (TR) teslimatları. Öğrenci kimliği gösterilmez."""
-    items = qr_service.deliveries_today(db, staff, cafeteria_id)
-    names = {
-        u.id: u.full_name
-        for u in db.scalars(
-            select(User).where(User.id.in_({r.picked_up_by for r in items if r.picked_up_by}))
-        ).all()
-    }
+    """Bugünün (TR) teslimatları. Öğrenci kimliği ve teslimat türü gösterilmez."""
     return [
         DeliveryHistoryItem(
-            reservation_id=r.id,
-            meal_name=r.listing.name,
-            price=r.price_snapshot,
-            delivered_at=r.picked_up_at,
-            delivered_by=names.get(r.picked_up_by),
+            delivery_id=r.delivery_id, delivered_at=r.delivered_at, delivered_by=r.delivered_by
         )
-        for r in items
+        for r in qr_service.deliveries_today(db, staff, cafeteria_id)
     ]
 
 

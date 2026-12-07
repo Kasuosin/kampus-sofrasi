@@ -15,8 +15,11 @@ from app.schemas.meals import (
     StaffUserOut,
 )
 from app.schemas.registry import ImportResultOut
+from app.schemas.support import ServiceWindowsUpdate
 from app.services import cafeterias as cafeteria_service
 from app.services import settings as settings_service
+from app.services import stats as stats_service
+from app.services import support as support_service
 from app.services.registry_import import import_students_csv
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -130,12 +133,44 @@ def unassign_staff(
     return Response(status_code=204)
 
 
+@router.put("/cafeterias/{cafeteria_id}/service-windows", response_model=CafeteriaOut)
+def set_service_windows(
+    cafeteria_id: uuid.UUID,
+    body: ServiceWindowsUpdate,
+    request: Request,
+    db: DbSession,
+    admin: AdminUser,
+):
+    """Servis aralıklarını (TR saati, her gün) TOPTAN değiştirir. Askıda öğün QR'ı yalnızca bu
+    aralıklarda oluşturulabilir."""
+    return support_service.set_service_windows(
+        db,
+        admin,
+        cafeteria_id,
+        [(w.label, w.start_time, w.end_time) for w in body.windows],
+        client_ip(request),
+    )
+
+
+@router.get("/stats/overview")
+def stats_overview(db: DbSession, _: AdminUser):
+    """Bağış, havuz, başvuru ve dağıtım istatistikleri. İndirimli ve askıda öğün AYRI sayılır."""
+    return stats_service.overview(db)
+
+
 # ------------------------------------------------------------------ sistem ayarları
 
 
 def _settings_out(values: dict) -> list[SettingOut]:
     return [
-        SettingOut(key=k, label=r.label, value=values[k], minimum=r.minimum, maximum=r.maximum)
+        SettingOut(
+            key=k,
+            label=r.label,
+            kind=r.kind.__name__,
+            value=values[k],
+            minimum=r.minimum,
+            maximum=r.maximum,
+        )
         for k, r in settings_service.RULES.items()
     ]
 

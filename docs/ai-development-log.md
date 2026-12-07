@@ -9,6 +9,37 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 07.12.2026 – S4: Askıda Öğün ve yönetici paneli
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | — | **Kullanılmadı** |
+| Yerleşik araçlar | Read / Write / Edit / Grep | Kod, test, doküman; Read ile ekran görüntüleri incelendi |
+| Yerleşik araçlar | PowerShell | Alembic, pytest (eşzamanlılık 10 tekrar), ruff, oxlint, build, seed, sunucular |
+| Tarayıcı otomasyonu | `playwright-core` + Microsoft Edge (headless), geçici klasörde | 24 adımlık görsel test (mobil + masaüstü), hata anında ekran görüntüsü |
+| Komut satırı aracı | Newman (`npx`) | Postman koleksiyonu, iki kez |
+| Yardımcı betikler (geçici) | Postman üretici, doküman güncelleme betiği, yönetici bileşen dosyası bölme betiği, PDF metin koruma denetimi | Tutarlı ve denetlenebilir değişiklik |
+
+**Ekibin verdiği kararlar:** Servis saati alanı ve servis saati dışında kod oluşturulamaması; başvuru geçerliliği (varsayılan akademik dönem sonu, sistem ayarı, otomatik pasifleştirme, yeniden başvuru, geçmiş); görevlinin askıda öğünü ayırt edememesi (raporlarda ayrı); yönetici kullanıcı yönetimi kapsamı. S3'teki dört karar onaylandı.
+
+**YZ'nin önerip uyguladığı (onaya sunulan) kararlar:**
+- Onayın öğün ayırmaması; öğünün talep anında ayrılması ve iade kuralları tablosu.
+- Görevli teslimat yanıtından yemek adı/fiyatın **tüm teslimatlar için** kaldırılması (ödünleşim: B18).
+- Menü etiketi "Destek" ve aktif kod ekranının nötr başlığı.
+- Görevli hesabının bilinmeyen parolayla oluşturulup parolanın sıfırlama akışıyla belirlenmesi.
+- Askıda öğün günlük limitine yalnızca aktif ve teslim edilen taleplerin sayılması.
+
+**Testlerin/incelemenin yakaladığı ve düzeltilen hatalar:** Aylık istatistikte `GroupingError`; onay/ret sırasında gereksiz "gerekçe görüntülendi" kaydı; çoklu ayar güncellemesinde yarım yazma; görsel testte yemekhane düzenleme panelinin kapanması ve test verisi kalabalığı; build'de paket boyutu. YZ'nin kendi test betiği hataları (belirsiz seçiciler, CSS ile büyük harfe çevrilen metin, zamanlama, örnek listede olmayan numara, Postman'da eski alan adı, test öğrencisinin günlük limite ulaşması) — uygulama hatası değil, düzeltildi.
+
+**Bilerek değiştirilen önceki testler:** S3 teslimat testi (yemek adı/fiyat artık **olmamalı**) ve S2 zamanlayıcı testi (yeni sonuç alanları). Gerekçe: ekip kararıyla değişen davranış.
+
+**Doğrulama (S4):** pytest 218/218, eşzamanlılık 10/10 tekrar, `alembic check` temiz, Postman 128/128 (iki kez), görsel test 24/24, ruff/oxlint temiz, build başarılı.
+
+---
+
 ## 07.12.2026 – S3: QR kod sistemi ve görevli teslimat ekranı
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5

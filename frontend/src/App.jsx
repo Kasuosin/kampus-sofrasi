@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import Spinner from './components/Spinner'
@@ -8,11 +9,14 @@ import RegisterPage from './pages/auth/RegisterPage'
 import VerifyEmailPage from './pages/auth/VerifyEmailPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
-import { AdminHomePage } from './pages/RoleHomePages'
 import StaffHomePage from './pages/staff/StaffHomePage'
 import StudentHomePage from './pages/student/StudentHomePage'
+import SupportPage from './pages/student/SupportPage'
 import ProtectedRoute from './routes/ProtectedRoute'
 import { homeForRole } from './utils/roles'
+
+// Yönetim paneli yalnızca yöneticiler açtığında indirilir (öğrenci paketini küçük tutar)
+const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
 
 function RootRedirect() {
   const { status, user } = useAuth()
@@ -33,12 +37,20 @@ export default function App() {
 
       <Route element={<ProtectedRoute roles={['student']} />}>
         <Route path="/ogrenci" element={<StudentHomePage />} />
+        <Route path="/ogrenci/destek" element={<SupportPage />} />
       </Route>
       <Route element={<ProtectedRoute roles={['staff']} />}>
         <Route path="/gorevli" element={<StaffHomePage />} />
       </Route>
       <Route element={<ProtectedRoute roles={['admin']} />}>
-        <Route path="/yonetici" element={<AdminHomePage />} />
+        <Route
+          path="/yonetici"
+          element={
+            <Suspense fallback={<Spinner fullScreen />}>
+              <AdminPage />
+            </Suspense>
+          }
+        />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

@@ -3,7 +3,15 @@ from datetime import datetime, time
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
+)
 
 from app.models import CancelReason, ListingStatus, ReservationStatus
 
@@ -31,11 +39,18 @@ class CafeteriaUpdate(BaseModel):
     is_active: bool | None = None
 
 
+class WindowOut(ORM):
+    label: str | None
+    start_time: time
+    end_time: time
+
+
 class CafeteriaOut(ORM):
     id: uuid.UUID
     name: str
     location: str | None
     is_active: bool
+    service_windows: list[WindowOut] = []
 
 
 class StaffUserOut(BaseModel):
@@ -50,14 +65,17 @@ class StaffUserOut(BaseModel):
 class SettingOut(BaseModel):
     key: str
     label: str
-    value: int | float
-    minimum: int | float
-    maximum: int | float
+    kind: str  # int | float | date
+    value: int | float | str
+    minimum: int | float | None
+    maximum: int | float | None
 
 
 class SettingsUpdate(BaseModel):
     # Strict: JSON true/false sessizce 1/0'a dönüştürülmez
-    values: dict[str, StrictInt | StrictFloat] = Field(examples=[{"daily_reservation_limit": 2}])
+    values: dict[str, StrictInt | StrictFloat | StrictStr] = Field(
+        examples=[{"daily_reservation_limit": 2, "academic_term_end": "2027-01-31"}]
+    )
 
 
 # ------------------------------------------------------------------ ilan
@@ -182,16 +200,15 @@ class DeliveryVerify(BaseModel):
 
 
 class DeliveryOut(BaseModel):
-    reservation_id: uuid.UUID
-    meal_name: str
-    price: Decimal
+    """Görevli yanıtı. Teslimat türü, yemek adı ve fiyat BİLEREK yoktur (dok. §9.4)."""
+
+    delivery_id: uuid.UUID
     delivered_at: datetime
+    portions: int = 1
     message: str
 
 
 class DeliveryHistoryItem(BaseModel):
-    reservation_id: uuid.UUID
-    meal_name: str
-    price: Decimal
+    delivery_id: uuid.UUID
     delivered_at: datetime
     delivered_by: str | None

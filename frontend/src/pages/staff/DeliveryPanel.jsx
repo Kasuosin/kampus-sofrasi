@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { getDeliveries, verifyDelivery } from '../../api/meals'
 import QrScanner from '../../components/QrScanner'
 import { errorCode, errorMessage } from '../../utils/errors'
-import { formatTL, formatTime } from '../../utils/format'
+import { formatTime } from '../../utils/format'
 
 const RESULT_TITLES = {
   qr_invalid: 'Geçersiz QR',
@@ -73,7 +73,8 @@ export default function DeliveryPanel({ cafeterias }) {
         setResult({
           kind: 'success',
           title: 'TESLİM EDİN',
-          detail: `${d.meal_name} · ${formatTL(d.price)} · ${formatTime(d.delivered_at)}`,
+          // Yanıt indirimli ve askıda öğün için aynıdır: yemek adı/fiyat gösterilmez (dok. §9.4)
+          detail: `1 porsiyon · ${formatTime(d.delivered_at)}`,
         })
         setManual('')
         loadHistory()
@@ -165,14 +166,12 @@ export default function DeliveryPanel({ cafeterias }) {
           ) : (
             <ul className="divide-y divide-gray-100 text-sm" data-testid="delivery-history">
               {history.map((h) => (
-                <li key={h.reservation_id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between sm:gap-2">
+                <li key={h.delivery_id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:justify-between sm:gap-2">
                   <span className="text-gray-900">
-                    <span className="font-mono text-gray-500">{formatTime(h.delivered_at)}</span>{' '}
-                    {h.meal_name}
+                    <span className="font-mono text-gray-500">{formatTime(h.delivered_at)}</span> 1 porsiyon
                   </span>
                   <span className="whitespace-nowrap text-gray-600">
-                    {formatTL(h.price)}
-                    {h.delivered_by && <span className="text-gray-400"> · {h.delivered_by}</span>}
+                    {h.delivered_by && <span className="text-gray-500">{h.delivered_by}</span>}
                   </span>
                 </li>
               ))}

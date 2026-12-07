@@ -1,22 +1,33 @@
-import { useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../context/AuthContext'
 import { ROLE_LABEL } from '../utils/roles'
 
-/** Giriş yapılmış sayfaların ortak çerçevesi: üst çubuk + çıkış. */
-export default function AppShell({ title, children }) {
+const NAV = {
+  // "Destek" etiketi bilinçli olarak geneldir: QR gösterilirken ekrana bakan görevli,
+  // öğrencinin Askıda Öğün kullandığını menüden çıkaramasın.
+  student: [
+    ['/ogrenci', 'Bugünün fırsatları'],
+    ['/ogrenci/destek', 'Destek'],
+  ],
+}
+
+/** Giriş yapılmış sayfaların ortak çerçevesi: üst çubuk + rol menüsü + çıkış. */
+export default function AppShell({ title, children, wide = false }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const links = NAV[user.role] || []
 
   async function handleLogout() {
     await logout()
     navigate('/giris', { replace: true })
   }
 
+  const width = wide ? 'max-w-6xl' : 'max-w-4xl'
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+        <div className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3`}>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
               Yemek Dayanışma Ağı
@@ -33,8 +44,26 @@ export default function AppShell({ title, children }) {
             Çıkış
           </button>
         </div>
+        {links.length > 0 && (
+          <nav aria-label="Ana menü" className={`mx-auto flex ${width} gap-1 px-4`}>
+            {links.map(([to, label]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end
+                className={({ isActive }) =>
+                  `-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${
+                    isActive ? 'border-brand-600 text-brand-700' : 'border-transparent text-gray-500 hover:text-gray-800'
+                  }`
+                }
+              >
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </header>
-      <main className="mx-auto max-w-4xl p-4">
+      <main className={`mx-auto ${width} p-4`}>
         <h1 className="mb-4 text-2xl font-bold text-gray-900">{title}</h1>
         {children}
       </main>

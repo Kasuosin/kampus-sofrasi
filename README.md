@@ -57,6 +57,10 @@ npm run dev                                  # http://localhost:5173
 
 **Deneme akışı:** Görevli olarak giriş yapıp "İlanlar" sekmesinden kalan porsiyon ilanı açın → başka bir tarayıcı/gizli pencerede öğrenci olarak giriş yapıp rezerve edin → öğrencinin ekranındaki QR'ı görevli panelindeki "QR ile teslimat" sekmesinde bilgisayar kamerasıyla okutun ya da QR'ın altındaki 8 karakterlik kodu elle girin. Kamera yalnızca `localhost` veya HTTPS üzerinde çalışır (telefonla deneme için HTTPS gerekir). Parolasını unutan kullanıcı giriş sayfasındaki "Parolamı unuttum" bağlantısını kullanır (kod yine backend konsoluna yazılır).
 
+**Askıda Öğün:** Öğrenci "Destek" menüsünden başvurur → yönetici panelinde (`/yonetici`, "Başvurular") onaylar → "Askıda Öğün havuzu" sekmesinden bağış ekler → öğrenci, yemekhanenin **servis saatleri içinde** (örnek: 11:30–14:00, 17:00–19:30; "Yemekhaneler" sekmesinden değiştirilebilir) öğün kodu oluşturur → görevli aynı teslimat ekranında okutur.
+
+**Görevli hesabı:** Yönetici panelinde "Kullanıcılar" sekmesinden oluşturulur. Parola belirlenmez; görevli giriş sayfasındaki "Parolamı unuttum" ile e-postasına gelen kodla kendi parolasını belirler.
+
 **Zamanlayıcı:** Backend başlarken APScheduler da başlar (her 60 sn: süresi dolan rezervasyonları iptal eder, teslim süresi biten ilanları kapatır). Kapatmak için `SCHEDULER_ENABLED=false`.
 
 ## Doğrulama
@@ -72,7 +76,7 @@ npm run dev                                  # http://localhost:5173
 | http://localhost:5173/durum | Backend ve PostgreSQL "Çalışıyor" |
 | http://127.0.0.1:8000/docs | API dokümantasyonu (yalnızca `DEBUG=true`) |
 
-**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın. Parolaları (`adminPassword`, `staffPassword`, `studentPassword`) **dosyaya yazmayın**, Postman'da yerel olarak girin. `studentUsername` için önceden kayıt olmuş bir sahte öğrenci kullanın. Koleksiyon tekrar çalıştırılabilir: günlük limiti test başında geçici olarak 10'a çıkarır, sonunda 2'ye geri alır. Komut satırından:
+**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın. Parolaları (`adminPassword`, `staffPassword`, `studentPassword`) **dosyaya yazmayın**, Postman'da yerel olarak girin. `studentUsername` için önceden kayıt olmuş bir sahte öğrenci kullanın. Koleksiyon tekrar çalıştırılabilir: günlük limiti test başında geçici olarak 10'a çıkarır, sonunda 2'ye geri alır. Her koşu öğrenci başına 2 rezervasyon kullandığından aynı sahte öğrenciyle günde en fazla ~5 koşu yapılabilir; sonrasında farklı bir sahte öğrenci kullanın. Askıda öğün talebinin uçtan uca akışı (günlük limit ve servis saatine bağlı) pytest ve görsel testte sınanır. Komut satırından:
 
 ```bash
 npx newman run postman/YemekDayanisma.postman_collection.json -e postman/local.postman_environment.json \

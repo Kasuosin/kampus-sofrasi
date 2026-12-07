@@ -123,7 +123,11 @@ def test_valid_qr_delivers_and_updates_state(client, db, world):
 
     r = verify(client, staff, cafe, qr["qr_payload"])
     assert r.status_code == 200, r.text
-    assert r.json()["meal_name"] == "Kuru fasulye + pilav" and r.json()["price"] == "40.00"
+    # S4: görevli yanıtı teslimat türünü ele vermemeli → yemek adı ve fiyat YOK
+    body = r.json()
+    assert set(body) == {"delivery_id", "delivered_at", "portions", "message"}
+    assert body["message"] == "Teslim edilebilir: 1 porsiyon" and body["portions"] == 1
+    assert "Kuru fasulye" not in r.text and "40.00" not in r.text
 
     db.expire_all()
     res = db.get(Reservation, rid)

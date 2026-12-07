@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useState } from 'react'
+
+import { listAuditLogs } from '../../api/admin'
+import { formatDateTime } from '../../utils/format'
+import { Btn, Card, Table, Td } from './common'
+import { ACTION_LABELS } from './helpers'
+
+const PAGE = 50
+
+export default function AuditTab() {
+  const [action, setAction] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [rows, setRows] = useState([])
+
+  const load = useCallback(() => {
+    listAuditLogs({ action: action || undefined, limit: PAGE, offset }).then(setRows)
+  }, [action, offset])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  return (
+    <Card
+      title="İşlem geçmişi"
+      actions={
+        <select
+          aria-label="İşlem türü"
+          value={action}
+          onChange={(e) => {
+            setOffset(0)
+            setAction(e.target.value)
+          }}
+          className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+        >
+          <option value="">Tüm işlemler</option>
+          {Object.entries(ACTION_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>{v}</option>
+          ))}
+        </select>
+      }
+    >
+      <Table head={['Zaman', 'İşlem', 'Yapan', 'Kayıt', 'Ayrıntı']} empty="Kayıt yok.">
+        {rows.map((l) => (
+          <tr key={l.id}>
+            <Td className="whitespace-nowrap">{formatDateTime(l.created_at)}</Td>
+            <Td>{ACTION_LABELS[l.action] || l.action}</Td>
+            <Td>{l.actor_name || 'Sistem'}</Td>
+            <Td className="text-xs text-gray-500">{l.entity_type || ''}</Td>
+            <Td className="max-w-xs truncate font-mono text-xs text-gray-600" title={l.details ? JSON.stringify(l.details) : ''}>
+              {l.details ? JSON.stringify(l.details) : ''}
+            </Td>
+          </tr>
+        ))}
+      </Table>
+      <div className="mt-3 flex justify-between">
+        <Btn variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Önceki</Btn>
+        <Btn variant="secondary" disabled={rows.length < PAGE} onClick={() => setOffset(offset + PAGE)}>Sonraki</Btn>
+      </div>
+    </Card>
+  )
+}

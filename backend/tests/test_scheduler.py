@@ -42,7 +42,13 @@ def _seed_expired(db, fake_clock, n=8):
 def test_maintenance_expires_and_reopens_listing(db, fake_clock):
     listing = _seed_expired(db, fake_clock)
     result = run_maintenance(fake_clock.now)
-    assert result == {"skipped": False, "expired": 8, "closed": 0}
+    assert result == {
+        "skipped": False,
+        "expired": 8,
+        "closed": 0,
+        "claims_expired": 0,
+        "approvals_expired": 0,
+    }
     db.expire_all()
     assert db.get(MealListing, listing.id).status == ListingStatus.ACTIVE
     assert_invariant(db, listing.id)

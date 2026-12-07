@@ -9,8 +9,9 @@ Token üretimi
 - QR içeriği: "YD1." + token. Öğrenci numarası, e-posta veya başka kişisel veri İÇERMEZ.
 
 Teslimat (verify_and_deliver)
-- Kilit sırası HER YERDE aynıdır: önce rezervasyon satırı, sonra QR satırı. İptal ve süre aşımı
-  işleri de bu sırayı izler; böylece kilitlenme (deadlock) oluşmaz.
+- Kilit sırası HER YERDE aynıdır: önce konu satırı (rezervasyon veya askıda öğün talebi), sonra QR
+  satırı. İptal ve süre aşımı işleri de bu sırayı izler; böylece kilitlenme (deadlock) oluşmaz.
+- Askıda öğün ve indirimli rezervasyon AYNI doğrulama akışını ve AYNI görevli yanıtını kullanır.
 - Aynı QR'ı iki görevli aynı anda okutursa ikinci işlem ilkinin bitmesini bekler ve "daha önce
   kullanıldı" yanıtı alır.
 """
@@ -32,10 +33,14 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import (
     AuditLog,
+    ClaimStatus,
     QrKind,
     QrToken,
     Reservation,
     ReservationStatus,
+    SuspendedMeal,
+    SuspendedMealClaim,
+    SuspendedMealStatus,
     User,
 )
 from app.services import audit
@@ -82,18 +87,16 @@ def normalize_input(raw: str) -> tuple[str, str]:
     return "token", value  # önekli olmayan ham token da kabul edilir
 
 
-def create_for_reservation(db: Session, reservation: Reservation, cafeteria_id: uuid.UUID) -> None:
-    """Rezervasyonla AYNI transaction içinde QR oluşturur (commit etmez)."""
-    for _ in range(5):  # kısa kod çakışması son derece düşük olasılıklı; yine de yeniden denenir
+def _new_qr(db: Session, **fields) -> None:
+    """QR satırını ekler (commit etmez). Kısa kod çakışması son derece düşük olasılıklıdır;
+    yine de birkaç kez yeniden denenir."""
+    for _ in range(5):
         nonce = secrets.token_hex(16)
         qr = QrToken(
-            kind=QrKind.RESERVATION,
-            reservation_id=reservation.id,
-            cafeteria_id=cafeteria_id,
             nonce=nonce,
             token_hash=_sha256(derive_token(nonce)),
             manual_code_hash=_sha256(derive_manual_code(nonce)),
-            expires_at=reservation.expires_at,
+            **fields,
         )
         try:
             with db.begin_nested():
@@ -104,20 +107,46 @@ def create_for_reservation(db: Session, reservation: Reservation, cafeteria_id: 
     raise AppError(503, "qr_unavailable", "QR kod oluşturulamadı. Lütfen tekrar deneyin.")
 
 
-def revoke_for_reservations(db: Session, reservation_ids: list[uuid.UUID], now: datetime) -> None:
-    """İptal/süre aşımında QR'ları geçersiz kılar (commit etmez)."""
-    if not reservation_ids:
+def create_for_reservation(db: Session, reservation: Reservation, cafeteria_id: uuid.UUID) -> None:
+    """Rezervasyonla AYNI transaction içinde QR oluşturur (commit etmez)."""
+    _new_qr(
+        db,
+        kind=QrKind.RESERVATION,
+        reservation_id=reservation.id,
+        cafeteria_id=cafeteria_id,
+        expires_at=reservation.expires_at,
+    )
+
+
+def create_for_claim(db: Session, claim: SuspendedMealClaim) -> None:
+    """Askıda öğün talebiyle AYNI transaction içinde QR oluşturur (commit etmez)."""
+    _new_qr(
+        db,
+        kind=QrKind.SUSPENDED_MEAL,
+        claim_id=claim.id,
+        cafeteria_id=claim.cafeteria_id,
+        expires_at=claim.expires_at,
+    )
+
+
+def _revoke(db: Session, column, ids: list[uuid.UUID], now: datetime) -> None:
+    if not ids:
         return
     db.execute(
         update(QrToken)
-        .where(
-            QrToken.reservation_id.in_(reservation_ids),
-            QrToken.used_at.is_(None),
-            QrToken.revoked_at.is_(None),
-        )
+        .where(column.in_(ids), QrToken.used_at.is_(None), QrToken.revoked_at.is_(None))
         .values(revoked_at=now)
         .execution_options(synchronize_session=False)
     )
+
+
+def revoke_for_reservations(db: Session, reservation_ids: list[uuid.UUID], now: datetime) -> None:
+    """İptal/süre aşımında QR'ları geçersiz kılar (commit etmez)."""
+    _revoke(db, QrToken.reservation_id, reservation_ids, now)
+
+
+def revoke_for_claims(db: Session, claim_ids: list[uuid.UUID], now: datetime) -> None:
+    _revoke(db, QrToken.claim_id, claim_ids, now)
 
 
 # ------------------------------------------------------------------ öğrenci
@@ -125,12 +154,20 @@ def revoke_for_reservations(db: Session, reservation_ids: list[uuid.UUID], now: 
 
 @dataclass
 class QrView:
-    reservation: Reservation
     payload: str
     manual_code: str
 
 
-def for_student(db: Session, student: User, reservation_id: uuid.UUID) -> QrView:
+def _view(qr: QrToken) -> QrView:
+    return QrView(
+        payload=QR_PREFIX + derive_token(qr.nonce),
+        manual_code=format_manual_code(derive_manual_code(qr.nonce)),
+    )
+
+
+def for_student(
+    db: Session, student: User, reservation_id: uuid.UUID
+) -> tuple[Reservation, QrView]:
     now = clock.utcnow()
     reservation = db.get(Reservation, reservation_id)
     if reservation is None or reservation.student_id != student.id:
@@ -154,11 +191,26 @@ def for_student(db: Session, student: User, reservation_id: uuid.UUID) -> QrView
         create_for_reservation(db, reservation, reservation.listing.cafeteria_id)
         db.commit()
         qr = db.scalar(select(QrToken).where(QrToken.reservation_id == reservation.id))
-    return QrView(
-        reservation=reservation,
-        payload=QR_PREFIX + derive_token(qr.nonce),
-        manual_code=format_manual_code(derive_manual_code(qr.nonce)),
-    )
+    return reservation, _view(qr)
+
+
+def for_student_claim(
+    db: Session, student: User, claim_id: uuid.UUID
+) -> tuple[SuspendedMealClaim, QrView]:
+    now = clock.utcnow()
+    item = db.get(SuspendedMealClaim, claim_id)
+    if item is None or item.student_id != student.id:
+        raise AppError(404, "claim_not_found", "Kayıt bulunamadı.")
+    if item.status == ClaimStatus.USED:
+        raise AppError(410, "already_picked_up", "Öğün teslim alındı; QR artık kullanılamaz.")
+    if item.status == ClaimStatus.CANCELLED:
+        raise AppError(410, "reservation_cancelled", "Öğün kodu iptal edildi; QR geçersiz.")
+    if item.status == ClaimStatus.EXPIRED or item.expires_at <= now:
+        raise AppError(
+            410, "qr_expired", "Öğün kodunun süresi doldu; QR geçersiz. Öğün havuza geri döndü."
+        )
+    qr = db.scalar(select(QrToken).where(QrToken.claim_id == item.id))
+    return item, _view(qr)
 
 
 # ------------------------------------------------------------------ görevli
@@ -166,8 +218,27 @@ def for_student(db: Session, student: User, reservation_id: uuid.UUID) -> QrView
 
 @dataclass
 class Delivery:
-    reservation: Reservation
+    """Görevliye dönen teslimat sonucu. Teslimat TÜRÜ (indirimli / askıda öğün), yemek adı ve fiyat
+    BİLEREK yoktur: görevli, öğrencinin destek alıp almadığını ayırt edememelidir (dok. §9.4)."""
+
+    delivery_id: uuid.UUID
     delivered_at: datetime
+
+
+# Durumlar iki tür için ortak bir dile çevrilir; görevliye giden mesajlar tür bilgisi taşımaz
+_ACTIVE, _USED, _CANCELLED, _EXPIRED = "ACTIVE", "USED", "CANCELLED", "EXPIRED"
+_RES_STATE = {
+    ReservationStatus.RESERVED: _ACTIVE,
+    ReservationStatus.PICKED_UP: _USED,
+    ReservationStatus.CANCELLED: _CANCELLED,
+    ReservationStatus.EXPIRED: _EXPIRED,
+}
+_CLAIM_STATE = {
+    ClaimStatus.CLAIMED: _ACTIVE,
+    ClaimStatus.USED: _USED,
+    ClaimStatus.CANCELLED: _CANCELLED,
+    ClaimStatus.EXPIRED: _EXPIRED,
+}
 
 
 def _fail(
@@ -177,7 +248,7 @@ def _fail(
     reason: str,
     error: AppError,
     ip: str | None,
-    reservation_id: uuid.UUID | None = None,
+    qr_id: uuid.UUID | None = None,
 ) -> AppError:
     """Başarısız denemeyi kaydeder (token/kod LOGLANMAZ) ve hatayı döndürür."""
     db.rollback()
@@ -185,8 +256,8 @@ def _fail(
         db,
         "QR_VERIFY_FAILED",
         actor_id=staff.id,
-        entity_type="reservation" if reservation_id else "cafeteria",
-        entity_id=reservation_id or cafeteria_id,
+        entity_type="qr_token" if qr_id else "cafeteria",
+        entity_id=qr_id or cafeteria_id,
         details={"reason": reason, "cafeteria_id": str(cafeteria_id)},
         ip_address=ip,
     )
@@ -197,13 +268,15 @@ def _fail(
 def verify_and_deliver(
     db: Session, staff: User, cafeteria_id: uuid.UUID, raw_code: str, ip: str | None
 ) -> Delivery:
+    """Tek doğrulama akışı: hem indirimli rezervasyon hem askıda öğün QR'ları için.
+
+    Kilit sırası: önce konu satırı (rezervasyon veya talep), sonra QR, sonra (askıda öğünde) birim.
+    """
     now = clock.utcnow()
 
-    # Yetki: görevli bu yemekhaneye atanmış olmalı
     if cafeteria_id not in cafeteria_service.assigned_cafeteria_ids(db, staff.id):
         raise AppError(403, "not_assigned", "Bu yemekhanede teslimat yapma yetkiniz yok.")
 
-    # Kaba kuvvet sınırı (görevli başına)
     recent_failures = db.scalar(
         select(func.count()).where(
             AuditLog.action == "QR_VERIFY_FAILED",
@@ -220,9 +293,9 @@ def verify_and_deliver(
             "Çok fazla geçersiz okutma yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.",
         )
 
-    kind, value = normalize_input(raw_code)
-    lookup = select(QrToken.id, QrToken.reservation_id)
-    if kind == "token":
+    method, value = normalize_input(raw_code)
+    lookup = select(QrToken.id, QrToken.reservation_id, QrToken.claim_id)
+    if method == "token":
         lookup = lookup.where(QrToken.token_hash == _sha256(value))
     else:
         # Kısa kod: önce kullanılabilir olanı, yoksa en son oluşturulanı (kullanılmış/iptal) bul
@@ -236,7 +309,7 @@ def verify_and_deliver(
             .limit(1)
         )
     found = db.execute(lookup).first()
-    if found is None or found.reservation_id is None:
+    if found is None:
         raise _fail(
             db,
             staff,
@@ -246,12 +319,24 @@ def verify_and_deliver(
             ip,
         )
 
-    # Kilit sırası: önce rezervasyon, sonra QR
-    reservation = db.scalar(
-        select(Reservation)
-        .where(Reservation.id == found.reservation_id)
-        .with_for_update(of=Reservation)
-    )
+    # 1) konu satırı kilidi
+    if found.reservation_id is not None:
+        subject = db.scalar(
+            select(Reservation)
+            .where(Reservation.id == found.reservation_id)
+            .with_for_update(of=Reservation)
+        )
+        state = _RES_STATE[subject.status]
+        used_at = subject.picked_up_at
+    else:
+        subject = db.scalar(
+            select(SuspendedMealClaim)
+            .where(SuspendedMealClaim.id == found.claim_id)
+            .with_for_update(of=SuspendedMealClaim)
+        )
+        state = _CLAIM_STATE[subject.status]
+        used_at = subject.used_at
+    # 2) QR kilidi
     qr = db.scalar(select(QrToken).where(QrToken.id == found.id).with_for_update())
 
     if qr.cafeteria_id != cafeteria_id:
@@ -266,11 +351,10 @@ def verify_and_deliver(
                 "Bu QR başka bir yemekhaneye ait. Öğrenciyi doğru yemekhaneye yönlendirin.",
             ),
             ip,
-            reservation.id,
+            qr.id,
         )
-    if qr.used_at is not None or reservation.status == ReservationStatus.PICKED_UP:
-        local = clock.TR_TZ
-        when = (qr.used_at or reservation.picked_up_at).astimezone(local).strftime("%H:%M")
+    if qr.used_at is not None or state == _USED:
+        when = (qr.used_at or used_at).astimezone(clock.TR_TZ).strftime("%H:%M")
         raise _fail(
             db,
             staff,
@@ -278,33 +362,38 @@ def verify_and_deliver(
             "already_used",
             AppError(409, "qr_already_used", f"Bu QR daha önce kullanıldı (teslim saati {when})."),
             ip,
-            reservation.id,
+            qr.id,
         )
-    if reservation.status == ReservationStatus.CANCELLED:
+    if state == _CANCELLED:
         raise _fail(
             db,
             staff,
             cafeteria_id,
             "cancelled",
-            AppError(410, "reservation_cancelled", "Rezervasyon iptal edilmiş; QR geçersiz."),
+            AppError(410, "reservation_cancelled", "Bu teslimat kodu iptal edilmiş; QR geçersiz."),
             ip,
-            reservation.id,
+            qr.id,
         )
-    if reservation.status == ReservationStatus.EXPIRED or reservation.expires_at <= now:
-        if reservation.status == ReservationStatus.RESERVED:
-            # Zamanlayıcı henüz işlemediyse süre aşımı burada uygulanır
-            from app.services.reservations import expire_due
+    if state == _EXPIRED or subject.expires_at <= now:
+        if state == _ACTIVE:
+            # Zamanlayıcı henüz işlemediyse süre aşımı burada uygulanır (porsiyon/öğün iadesi)
+            if found.reservation_id is not None:
+                from app.services.reservations import expire_due
 
-            expire_due(db, now, student_id=reservation.student_id)
+                expire_due(db, now, student_id=subject.student_id)
+            else:
+                from app.services.support import expire_due_claims
+
+                expire_due_claims(db, now, student_id=subject.student_id)
             db.commit()
         raise _fail(
             db,
             staff,
             cafeteria_id,
             "expired",
-            AppError(410, "qr_expired", "Rezervasyonun süresi dolmuş; QR geçersiz."),
+            AppError(410, "qr_expired", "Teslimat kodunun süresi dolmuş; QR geçersiz."),
             ip,
-            reservation.id,
+            qr.id,
         )
     if qr.revoked_at is not None:  # durum tutarlılığı için son güvence
         raise _fail(
@@ -314,43 +403,63 @@ def verify_and_deliver(
             "revoked",
             AppError(410, "qr_revoked", "QR kod geçersiz kılınmış."),
             ip,
-            reservation.id,
+            qr.id,
         )
 
     # Tüm kontroller başarılı → atomik teslimat
-    reservation.status = ReservationStatus.PICKED_UP
-    reservation.picked_up_at = now
-    reservation.picked_up_by = staff.id
+    if found.reservation_id is not None:
+        subject.status = ReservationStatus.PICKED_UP
+        subject.picked_up_at = now
+        subject.picked_up_by = staff.id
+        entity_type = "reservation"
+    else:
+        subject.status = ClaimStatus.USED
+        subject.used_at = now
+        subject.used_by = staff.id
+        db.execute(
+            update(SuspendedMeal)
+            .where(
+                SuspendedMeal.id == subject.suspended_meal_id,
+                SuspendedMeal.status == SuspendedMealStatus.ALLOCATED,
+            )
+            .values(status=SuspendedMealStatus.USED, used_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        entity_type = "suspended_meal_claim"
     qr.used_at = now
     qr.used_by = staff.id
+    # İşlem kaydı yalnızca yöneticiye açıktır; tür bilgisi raporlama için burada tutulur
     audit.record(
         db,
         "DELIVERY_COMPLETED",
         actor_id=staff.id,
-        entity_type="reservation",
-        entity_id=reservation.id,
-        details={"cafeteria_id": str(cafeteria_id), "method": kind},
+        entity_type=entity_type,
+        entity_id=subject.id,
+        details={"cafeteria_id": str(cafeteria_id), "method": method},
         ip_address=ip,
     )
     db.commit()
-    db.refresh(reservation)
-    return Delivery(reservation=reservation, delivered_at=now)
+    return Delivery(delivery_id=qr.id, delivered_at=now)
 
 
-def deliveries_today(db: Session, staff: User, cafeteria_id: uuid.UUID) -> list[Reservation]:
+@dataclass
+class DeliveryRow:
+    delivery_id: uuid.UUID
+    delivered_at: datetime
+    delivered_by: str | None
+
+
+def deliveries_today(db: Session, staff: User, cafeteria_id: uuid.UUID) -> list[DeliveryRow]:
+    """Bugünün teslimatları. Tür, yemek, fiyat ve öğrenci kimliği İÇERMEZ."""
     if cafeteria_id not in cafeteria_service.assigned_cafeteria_ids(db, staff.id):
         raise AppError(403, "not_assigned", "Bu yemekhane için yetkiniz yok.")
     start, end = clock.istanbul_day_bounds(clock.utcnow())
-    return list(
-        db.scalars(
-            select(Reservation)
-            .join(QrToken, QrToken.reservation_id == Reservation.id)
-            .where(
-                QrToken.cafeteria_id == cafeteria_id,
-                Reservation.status == ReservationStatus.PICKED_UP,
-                Reservation.picked_up_at >= start,
-                Reservation.picked_up_at < end,
-            )
-            .order_by(Reservation.picked_up_at.desc())
-        ).all()
-    )
+    rows = db.execute(
+        select(QrToken.id, QrToken.used_at, User.full_name)
+        .outerjoin(User, User.id == QrToken.used_by)
+        .where(
+            QrToken.cafeteria_id == cafeteria_id, QrToken.used_at >= start, QrToken.used_at < end
+        )
+        .order_by(QrToken.used_at.desc())
+    ).all()
+    return [DeliveryRow(r[0], r[1], r[2]) for r in rows]

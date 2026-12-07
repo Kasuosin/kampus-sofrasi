@@ -64,9 +64,9 @@ def my_reservations(db: DbSession, student: StudentUser):
 @router.get("/reservations/{reservation_id}/qr", response_model=QrOut)
 def reservation_qr(reservation_id: uuid.UUID, db: DbSession, student: StudentUser):
     """Aktif rezervasyonun teslimat QR'ı. İptal edilmiş/süresi dolmuş/teslim alınmış ise 410."""
-    view = qr_service.for_student(db, student, reservation_id)
+    reservation, view = qr_service.for_student(db, student, reservation_id)
     return QrOut(
-        reservation=ReservationOut.model_validate(view.reservation),
+        reservation=ReservationOut.model_validate(reservation),
         qr_payload=view.payload,
         manual_code=view.manual_code,
         server_time=clock.utcnow(),
