@@ -9,6 +9,39 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 07.12.2026 – S5: No-show, raporlama, suistimal önleme, KVKK anonimleştirme
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | **`dataviz`** | Grafik kodundan **önce** yüklendi; grafik türü, tek eksen, sabit seri rengi, lejant + tablo görünümü, işaret ölçüleri bu Skill'in yöntemine göre belirlendi. Skill'in renk doğrulayıcı betiği (`scripts/validate_palette.js`) iki renk çifti için **çalıştırıldı** (ikisi de geçti; kontrast uyarısı nedeniyle tablo görünümü eklendi). Koyu tema olmadığından koyu mod doğrulaması yapılmadı |
+| Yerleşik araçlar | Read / Write / Edit / Grep | Kod, test, doküman; Read ile ekran görüntüleri incelendi |
+| Yerleşik araçlar | PowerShell | Alembic, pytest (eşzamanlılık 10 tekrar), ruff, oxlint, build, `npm install recharts`, sunucular |
+| Tarayıcı otomasyonu | `playwright-core` + Microsoft Edge (headless), geçici klasörde | 30 adımlık görsel test (mobil + masaüstü), CSV indirme, yazdırma görünümü ve `page.pdf` ile PDF üretimi |
+| Python kütüphanesi (geçici kontrol) | `pypdf` | Üretilen PDF'in sayfa sayısı ve Türkçe metninin kontrolü (pdftoppm kurulu olmadığından görüntü olarak okunamadı) |
+| Komut satırı aracı | Newman (`npx`) | Postman koleksiyonu, iki kez |
+| Yardımcı betikler (geçici) | Gösterim verisi betiği ("[Görsel test]" etiketli sahte veri; kısıtlama uygulamanın servis fonksiyonuyla), uç noktalara hız sınırı ekleme betiği, Postman üretici + S5 yaması, doküman güncelleme betiği, PDF metin koruma denetimi | Tutarlı ve denetlenebilir değişiklik |
+
+**Ekibin verdiği kararlar:** No-show uyarısı öğrenci ana sayfasında sürekli görünür (sayaç, başlangıç/bitiş, kalan süre); yaptırım **Askıda Öğün'ü engellemez**, yalnızca indirimli rezervasyonu kapsar; başvuru gerekçeleri 1 yıl sonra otomatik anonimleştirilir, işlem kaydı tutulur, iş idempotent olur, istatistikler korunur; Recharts onaylandı; önlenen israfta **ölçülmüş ve tahmini kg ayrı** raporlanır, tahmini değer gerçek tartım gibi sunulmaz.
+
+**YZ'nin önerip uyguladığı (onaya sunulan) kararlar:**
+- PDF'in sunucu kütüphanesi yerine tarayıcının yazdırma özelliğiyle üretilmesi (yeni bağımlılık ve yazı tipi gömme gerekmez).
+- Askıda öğünlerin önlenen israf (kg) hesabına **dahil edilmemesi** (günün normal menüsünden verildiği için).
+- Çift sayımı önlemek için sayımın son otomatik kısıtlamanın başlangıcından sonraki no-show'larla yapılması.
+- Mazeretin mevcut kısıtlamayı otomatik kaldırmaması (yönetici ayrıca, gerekçeyle kaldırır).
+- Hız sınırının bellek içi kayan pencereyle (ek altyapı olmadan) yapılması; `X-Forwarded-For`'a varsayılan olarak güvenilmemesi.
+- Saklama süresinin yönetici tarafından değiştirilebilir bir ayar (`statement_retention_days`, 30–1095 gün) olması.
+
+**Testlerin/incelemenin yakaladığı ve düzeltilen hatalar:** `/reservations/me`'ye `no_show` alanının eklenmemiş olması (YZ'nin kullandığı Python betiği dosyaları Windows'ta CRLF satır sonuyla yazmış, sonraki metin değişikliği eşleşmemişti; dosyalar LF'ye döndürüldü); testler arasında taşınan hız sınırı sayaçları; anonimleştirilmiş başvurunun "gerekçe yazılmamış" görünmesi; Recharts lejantının alfabetik sıralanması; `<label>` içindeki `<select>`'in erişilebilir adı; lejant taşması ve yazdırmada yinelenen satır. YZ'nin kendi test betiği hataları (belirsiz seçici, audit kaydında kimliğin metin olarak saklandığının gözden kaçması, ayar uç noktasının yöntemi/gövdesi) — uygulama hatası değil, düzeltildi.
+
+**Bilerek değiştirilen önceki test:** S2 zamanlayıcı testi (bakım işinin yeni `anonymized` sonuç alanı). Gerekçe: yeni iş, sonuç sözlüğüne alan ekledi.
+
+**Doğrulama (S5):** pytest 249/249, eşzamanlılık 10/10 tekrar, migration ileri/geri + `alembic check` temiz, Postman 161/161 (iki kez), görsel test 30/30, ruff/oxlint temiz, build başarılı, `npm audit` 0 açık.
+
+---
+
 ## 07.12.2026 – S4: Askıda Öğün ve yönetici paneli
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5

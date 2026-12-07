@@ -40,6 +40,7 @@ class MyApplicationOut(ORM):
     decided_at: datetime | None
     decision_note: str | None
     valid_until: date | None
+    anonymized_at: datetime | None = None  # KVKK: gerekçe saklama süresi sonunda silindi
 
 
 class ServiceWindowOut(ORM):
@@ -102,6 +103,7 @@ class AdminApplicationRow(BaseModel):
     submitted_at: datetime
     decided_at: datetime | None
     valid_until: date | None
+    anonymized_at: datetime | None = None
 
 
 class AdminApplicationDetail(AdminApplicationRow):
@@ -223,3 +225,36 @@ class AuditLogOut(BaseModel):
     entity_type: str | None
     entity_id: str | None
     details: dict | None
+
+
+class AdminNoShowItem(BaseModel):
+    reservation_id: uuid.UUID
+    expires_at: datetime
+    listing_name: str
+    cafeteria_name: str
+    excused: bool
+    excused_at: datetime | None
+    excuse_note: str | None
+
+
+class AdminRestrictionItem(BaseModel):
+    id: uuid.UUID
+    reason: str
+    starts_at: datetime
+    ends_at: datetime
+    no_show_count: int | None
+    lifted_at: datetime | None
+    lift_note: str | None
+    active: bool
+
+
+class AdminNoShowOut(BaseModel):
+    count: int
+    threshold: int
+    window_days: int
+    no_shows: list[AdminNoShowItem]
+    restrictions: list[AdminRestrictionItem]
+
+
+class NoteRequest(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]

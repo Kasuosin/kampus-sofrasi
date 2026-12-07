@@ -91,6 +91,10 @@ class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "status <> 'PICKED_UP' OR picked_up_at IS NOT NULL", name="pickup_consistency"
         ),
         CheckConstraint("expires_at > reserved_at", name="expiry_after_reservation"),
+        CheckConstraint(
+            "NOT no_show_excused OR (status = 'EXPIRED' AND excused_at IS NOT NULL)",
+            name="excuse_only_expired",
+        ),
         Index("ix_reservations_status_expires", "status", "expires_at"),
         Index("ix_reservations_student_reserved", "student_id", "reserved_at"),
         Index("ix_reservations_listing_status", "listing_id", "status"),
@@ -118,5 +122,13 @@ class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     cancel_reason: Mapped[CancelReason | None] = mapped_column(
         str_enum(CancelReason, "cancel_reason")
     )
+    # No-show düzeltmesi (S5): EXPIRED kayıt mazeretli sayılırsa no-show sayacından düşer.
+    # Kayıt silinmez; kim, ne zaman, neden düzelttiği saklanır.
+    no_show_excused: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    excused_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    excused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    excuse_note: Mapped[str | None] = mapped_column(String(300))
 
     listing: Mapped[MealListing] = relationship(lazy="joined")

@@ -43,7 +43,7 @@ function Review({ id, termEnd, onDone, onClose }) {
         Gerekçe (hassas bilgi — görüntüleme kayda geçer)
       </p>
       <p className="mt-1 whitespace-pre-wrap rounded-lg bg-white p-3 text-sm text-gray-800">
-        {detail.statement || <span className="text-gray-400">Gerekçe yazılmamış.</span>}
+        {detail.statement || (<span className="text-gray-400">{detail.anonymized_at ? `Gerekçe ve karar notu, saklama süresi dolduğu için ${formatDateTime(detail.anonymized_at)} tarihinde silindi (KVKK).` : 'Gerekçe yazılmamış.'}</span>)}
       </p>
       {message && <div className="mt-3"><Alert kind={message.kind}>{message.text}</Alert></div>}
       {pending && (

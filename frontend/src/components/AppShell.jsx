@@ -25,8 +25,8 @@ export default function AppShell({ title, children, wide = false }) {
 
   const width = wide ? 'max-w-6xl' : 'max-w-4xl'
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="border-b border-gray-200 bg-white">
+    <div className="min-h-screen bg-gray-50 print:bg-white">
+      <header className="border-b border-gray-200 bg-white print:hidden">
         <div className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3`}>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
@@ -64,7 +64,7 @@ export default function AppShell({ title, children, wide = false }) {
         )}
       </header>
       <main className={`mx-auto ${width} p-4`}>
-        <h1 className="mb-4 text-2xl font-bold text-gray-900">{title}</h1>
+        <h1 className="mb-4 text-2xl font-bold text-gray-900 print:hidden">{title}</h1>
         {children}
       </main>
     </div>

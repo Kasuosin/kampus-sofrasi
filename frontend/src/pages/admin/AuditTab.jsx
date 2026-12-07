@@ -9,12 +9,13 @@ const PAGE = 50
 
 export default function AuditTab() {
   const [action, setAction] = useState('')
+  const [suspicious, setSuspicious] = useState(false)
   const [offset, setOffset] = useState(0)
   const [rows, setRows] = useState([])
 
   const load = useCallback(() => {
-    listAuditLogs({ action: action || undefined, limit: PAGE, offset }).then(setRows)
-  }, [action, offset])
+    listAuditLogs({ action: action || undefined, suspicious: suspicious || undefined, limit: PAGE, offset }).then(setRows)
+  }, [action, suspicious, offset])
   useEffect(() => {
     load()
   }, [load])
@@ -23,6 +24,18 @@ export default function AuditTab() {
     <Card
       title="İşlem geçmişi"
       actions={
+        <div className="flex flex-wrap items-center gap-3">
+        <label className="inline-flex items-center gap-1.5 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            checked={suspicious}
+            onChange={(e) => {
+              setOffset(0)
+              setSuspicious(e.target.checked)
+            }}
+          />
+          Yalnızca şüpheli işlemler
+        </label>
         <select
           aria-label="İşlem türü"
           value={action}
@@ -37,6 +50,7 @@ export default function AuditTab() {
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
+        </div>
       }
     >
       <Table head={['Zaman', 'İşlem', 'Yapan', 'Kayıt', 'Ayrıntı']} empty="Kayıt yok.">

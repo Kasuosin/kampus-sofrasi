@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import select
 
 from app.core import time as clock
-from app.deps import DbSession, StudentUser, client_ip
+from app.deps import DbSession, StudentUser, client_ip, rate_limit
 from app.models import Cafeteria, SuspendedMealClaim
 from app.schemas.support import (
     ApplicationCreate,
@@ -76,7 +76,12 @@ def cafeterias(db: DbSession, _: StudentUser):
     ]
 
 
-@router.post("/claims", status_code=status.HTTP_201_CREATED, response_model=ClaimOut)
+@router.post(
+    "/claims",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ClaimOut,
+    dependencies=[rate_limit("support_claim")],
+)
 def create_claim(body: ClaimCreate, request: Request, db: DbSession, student: StudentUser):
     """Servis saatinde havuzdan bir öğün ayırır ve tek kullanımlık QR üretir."""
     return claim_out(support_service.claim(db, student, body.cafeteria_id, client_ip(request)))

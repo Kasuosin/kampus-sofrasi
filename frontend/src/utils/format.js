@@ -39,3 +39,14 @@ export const LISTING_STATUS = {
   SOLD_OUT: { label: 'Tükendi', style: 'bg-amber-100 text-amber-800' },
   CLOSED: { label: 'Kapandı', style: 'bg-gray-100 text-gray-700' },
 }
+
+const dateTimeLongFmt = new Intl.DateTimeFormat('tr-TR', {
+  timeZone: TZ,
+  day: '2-digit',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+/** "10 Aralık 2026 19:21" (Türkiye saati) */
+export const formatDateTimeLong = (iso) => dateTimeLongFmt.format(new Date(iso))

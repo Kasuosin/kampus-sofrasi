@@ -1,6 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import AppShell from '../../components/AppShell'
+import Spinner from '../../components/Spinner'
 import ApplicationsTab from './ApplicationsTab'
 import AuditTab from './AuditTab'
 import CafeteriasTab from './CafeteriasTab'
@@ -9,8 +11,12 @@ import PoolTab from './PoolTab'
 import SettingsTab from './SettingsTab'
 import UsersTab from './UsersTab'
 
+// Grafik kütüphanesi (Recharts) yalnızca Raporlar sekmesi açıldığında yüklenir
+const ReportsTab = lazy(() => import('./ReportsTab'))
+
 const TABS = [
   ['ozet', 'Özet', OverviewTab],
+  ['raporlar', 'Raporlar', ReportsTab],
   ['basvurular', 'Başvurular', ApplicationsTab],
   ['havuz', 'Askıda Öğün havuzu', PoolTab],
   ['yemekhaneler', 'Yemekhaneler', CafeteriasTab],
@@ -27,7 +33,7 @@ export default function AdminPage() {
 
   return (
     <AppShell title="Yönetim paneli" wide>
-      <div role="tablist" aria-label="Yönetim bölümleri" className="mb-5 flex gap-1 overflow-x-auto border-b border-gray-200">
+      <div role="tablist" aria-label="Yönetim bölümleri" className="mb-5 flex gap-1 overflow-x-auto border-b border-gray-200 print:hidden">
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -43,7 +49,9 @@ export default function AdminPage() {
           </button>
         ))}
       </div>
-      <Tab key={current[0]} />
+      <Suspense fallback={<Spinner />}>
+        <Tab key={current[0]} />
+      </Suspense>
     </AppShell>
   )
 }

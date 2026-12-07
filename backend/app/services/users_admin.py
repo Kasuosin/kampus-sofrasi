@@ -27,6 +27,15 @@ from app.models import (
 )
 from app.services import audit
 
+# Kötüye kullanım belirtisi sayılan işlemler (yönetici "şüpheli işlemler" filtresi)
+SUSPICIOUS_ACTIONS = (
+    "RATE_LIMITED",
+    "LOGIN_LOCKED",
+    "REFRESH_TOKEN_REUSE",
+    "SUSPICIOUS_QR_SCANNING",
+    "RESTRICTION_APPLIED",
+)
+
 
 def list_users(db: Session, role: UserRole | None, q: str | None, limit: int = 100) -> list[User]:
     stmt = select(User).outerjoin(StudentRegistry, StudentRegistry.id == User.registry_id)
@@ -161,6 +170,7 @@ def audit_logs(
     *,
     user_id: uuid.UUID | None = None,
     action: str | None = None,
+    suspicious: bool = False,
     limit: int = 100,
     offset: int = 0,
 ) -> list[tuple[AuditLog, str | None]]:
@@ -184,4 +194,6 @@ def audit_logs(
         )
     if action:
         stmt = stmt.where(AuditLog.action == action)
+    if suspicious:
+        stmt = stmt.where(AuditLog.action.in_(SUSPICIOUS_ACTIONS))
     return [(log, name) for log, name in db.execute(stmt).all()]

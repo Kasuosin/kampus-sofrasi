@@ -8,7 +8,7 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 
 | Doküman bilgisi | |
 |---|---|
-| Sürüm | **v2.4** (S4 sprinti sonu) |
+| Sürüm | **v2.5** (S5 sprinti sonu) |
 | Durum | Taslak – ekip onayına açık |
 | Son güncelleme | 07.12.2026 |
 | Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
@@ -706,6 +706,8 @@ sequenceDiagram
 | Akademik dönem sonu | ⚠️ VARSAYIM: 31.01.2027 | `academic_term_end` (tarih; onayların varsayılan bitişi; geçmiş tarih girilemez) |
 | İndirim oranı | %60 | `discount_rate` (ilan anında ilana kopyalanır; sonraki değişiklik eski ilanları etkilemez) |
 | Varsayılan porsiyon ağırlığı | 0,4 kg | `default_portion_weight_kg` (yalnızca görevli ölçüm girmezse; **tahmini** olarak işaretlenir) |
+| Başvuru gerekçesi saklama süresi | ⚠️ GEÇİCİ VARSAYIM: 365 gün | `statement_retention_days` (30–1095; S5) |
+| IP bazlı hız sınırı | Bkz. §10.3 | Uygulama ayarı (`RATE_LIMIT_ENABLED`); sınırlar `core/ratelimit.py` |
 | QR tek kullanım | Her zaman | (değiştirilemez) |
 
 Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici panelinden **uygulama yeniden başlatılmadan** değiştirilebilir. Her değişiklik işlem kaydına yazılır.
@@ -719,6 +721,19 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 - Düzeltmeden sonra sayaç yeniden hesaplanır. Kısıtlama artık gerekmiyorsa yönetici kısıtlamayı kaldırabilir. Kaldırma işlemi de gerekçesiyle kaydedilir.
 - Kısıtlamalar `user_restrictions` tablosunda başlangıç ve bitiş tarihiyle tutulur. Süre bitince kendiliğinden sona erer.
 
+**S5 uygulama kuralları (onaylandı, 07.12.2026):**
+
+| Kural | Uygulama |
+|---|---|
+| No-show nedir? | Süresi dolarak `EXPIRED` olan ve mazeretli sayılmamış **indirimli** rezervasyon. Öğrencinin kendi iptali, görevli/yönetici iptali ve ilan kapanışı (`CANCELLED`) **no-show değildir** |
+| Askıda Öğün | Yaptırımın **dışındadır**: kısıtlı öğrenci Askıda Öğün kodu alabilir; süresi dolan veya iptal edilen askıda öğün kodu no-show sayılmaz |
+| Eşik | Son `no_show_window_days` (30) gün içinde `no_show_threshold` (3) no-show → `restriction_days` (7) gün **yalnızca indirimli rezervasyon** yasağı |
+| Ne zaman değerlendirilir? | Rezervasyon `EXPIRED` olduğu anda: zamanlayıcıda (her dakika) **ve** öğrenci sayfayı açtığında/yeni rezervasyon denediğinde (satır içi süre aşımı). Kısıtlama, süre aşımının işlendiği andan başlar |
+| Çift sayım yok | Bir rezervasyon yalnızca bir kez `EXPIRED` olur (koşullu durum geçişi). Sayım, öğrencinin **son otomatik kısıtlamasının başladığı andan sonraki** no-show'lara bakar; yasak bittiğinde aynı 3 kayıt yeni yasak doğurmaz |
+| Eşzamanlılık | Öğrenci başına PostgreSQL advisory lock: zamanlayıcı ve satır içi değerlendirme aynı anda çalışsa da tek kısıtlama oluşur (4 paralel değerlendirme testi) |
+| Düzeltme | Yönetici bir `EXPIRED` kaydı gerekçeyle **mazeretli** sayar (`no_show_excused`, `excused_by`, `excused_at`, `excuse_note`); kayıt silinmez, iki kez düzeltilemez. Mevcut kısıtlama düzeltmeyle **otomatik kalkmaz**; yönetici ayrıca gerekçeyle kaldırır (`lifted_*`). İkisi de işlem kaydına yazılır |
+| Öğrenciye bilgi | Ana sayfada **her zaman** görünen kutu: 0 ise kısa bilgi (0/3), 1–2 ise sarı uyarı (sayaç, kalan hak, en eski kaydın sayımdan düşeceği tarih, "iptal no-show sayılmaz"), kısıtlıysa kırmızı uyarı (başlangıç, bitiş, canlı **kalan süre**, Askıda Öğün'ün etkilenmediği). Rezervasyon düğmeleri "Rezervasyon kısıtlaması" olarak pasifleşir; sunucu da 403 `reservation_restricted` ile reddeder |
+
 ### 10.3. Uygulama Güvenliği
 
 | Alan | Önlem |
@@ -731,13 +746,35 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | Hesap varlığının gizlenmesi | Kayıt isteği her durumda aynı yanıtı verir. Giriş hatasında "kullanıcı yok" ile "parola yanlış" ayırt edilemez; kullanıcı bulunmadığında da parola özeti hesaplanır (zamanlama farkı gizlenir). Hesap durumu (askıda vb.) ancak doğru parola girildiğinde açıklanır |
 | Yetkilendirme | Her uç noktada rol kontrolü. Görevli yalnızca atandığı yemekhane, öğrenci yalnızca kendi kayıtları (IDOR koruması) |
 | Girdi doğrulama | Tüm istekler Pydantic şemalarıyla doğrulanır. SQL, ORM ve parametreli sorgularla çalıştırılır |
-| Kaba kuvvet (brute force) | Doğrulama kodunda 5 deneme sınırı. Girişte **hesap başına 5 hatalı denemede 15 dk kilit**. Kod gönderiminde 60 sn bekleme ve saatlik 5 sınırı. ⚠️ **IP bazlı hız sınırı henüz yok** (bkz. §23.4 bilinen sorunlar) |
+| Kaba kuvvet (brute force) | Doğrulama kodunda 5 deneme sınırı. Girişte **hesap başına 5 hatalı denemede 15 dk kilit**. Kod gönderiminde 60 sn bekleme ve saatlik 5 sınırı. **IP bazlı hız sınırı (S5)**: aşağıdaki tabloya bakınız |
 | Parola politikası | En az 10, en fazla 128 karakter (uzun parola cümlesi desteklenir; üst sınır, argon2'ye aşırı uzun girdiyle yük bindirilmesini önler). Öğrenci numarasını içeremez. Argon2id ile özetlenir |
 | CORS | Yalnızca tanımlı frontend adresleri |
 | Gizli bilgiler | `.env` dosyalarında tutulur ve **Git'e eklenmez**. Depoda yalnızca `.env.example` bulunur |
 | Veritabanı | Docker portu yalnızca `127.0.0.1`'e açık |
 | Üretim | HTTPS zorunlu (kamera erişimi de bunu gerektirir). API dokümantasyon sayfası kapalı |
 | İşlem kaydı | Rezervasyon, teslimat, iptal, no-show düzeltme, başvuru kararı, limit değişikliği ve CSV içe aktarma `audit_logs` tablosuna yazılır. Kayıtlar uygulama içinden değiştirilemez |
+| Güvenlik başlıkları (S5) | Tüm yanıtlarda `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`; API yanıtlarında `Cache-Control: no-store` (kişisel veri önbelleğe alınmaz) |
+| CSV formül enjeksiyonu (S5) | Rapor CSV'sinde `=`, `+`, `-`, `@` ile başlayan metinler (ör. yemekhane adı) başına `'` eklenerek etkisizleştirilir |
+
+**IP bazlı hız sınırı (S5).** Kayan pencere; aşılırsa `429 rate_limited` + `Retry-After` başlığı ve Türkçe mesaj ("… saniye sonra tekrar deneyin").
+
+| Kova | Uç noktalar | Sınır (IP başına) |
+|---|---|---|
+| `auth_login` | `POST /auth/login` | 20 / 5 dk |
+| `auth_register` | `POST /auth/register` | 10 / 15 dk |
+| `auth_verify` | `POST /auth/verify-email`, `POST /auth/password-reset/confirm` | 20 / 15 dk |
+| `auth_reset_request` | `POST /auth/password-reset/request` | 10 / 15 dk |
+| `reservation_create` | `POST /reservations` | 30 / 1 dk |
+| `support_claim` | `POST /support/claims` | 20 / 1 dk |
+| `delivery_verify` | `POST /staff/deliveries/verify` | 120 / 1 dk (yoğun servis) |
+
+- Sayaçlar uygulama sürecinin belleğindedir; ek altyapı (Redis vb.) eklenmedi. **Sınırlılık:** birden fazla süreç/sunucu çalışırsa her biri ayrı sayar; üretimde ters vekil sunucuda (ör. Nginx `limit_req`) da sınır uygulanmalıdır.
+- `X-Forwarded-For` başlığına **varsayılan olarak güvenilmez** (doğrudan erişimde sahtelenebilir). Uygulama güvenilir bir ters vekil arkasındaysa `TRUST_PROXY_HEADERS=true` yapılır.
+- Engelleme dönemi başladığında **bir kez** `RATE_LIMITED` işlem kaydı yazılır (IP ve kova); kayıtlar sel gibi büyümez.
+
+**Şüpheli işlem kayıtları (S5).** Yönetici "İşlem geçmişi"nde *Yalnızca şüpheli işlemler* filtresiyle şunları görür: `RATE_LIMITED`, `LOGIN_LOCKED`, `REFRESH_TOKEN_REUSE`, `SUSPICIOUS_QR_SCANNING` (görevli 5 dk'da 30 hatalı okutma sınırına ulaştığında, pencere başına bir kez), `RESTRICTION_APPLIED`.
+
+**Mevcut güvenlik önlemlerinin S5 gözden geçirmesi:** Rezervasyon (öğrenci satırı kilidi + günlük/aktif limit + no-show kısıtlaması + IP sınırı), QR (tek kullanım, HMAC, görevli başına hatalı okutma sınırı + şüpheli kayıt + IP sınırı), kimlik (hesap kilidi + kod deneme sınırı + IP sınırı) katmanlı hâle getirildi. Yeni yönetici uçlarının tamamı yönetici rolü ister (pytest ve Postman ile 403 doğrulandı). `npm install` sonrası `npm audit`: 0 açık. Kalan riskler §23.8'de.
 
 ### 10.4. KVKK ve Kişisel Verilerin Korunması
 
@@ -746,7 +783,8 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 - **Erişim kısıtı:** Öğrenci numarası başka kullanıcılara gösterilmez. Askıda Öğün hak sahipliği yalnızca yöneticiye görünür. İstatistikler anonim ve toplam düzeyindedir.
 - **Geliştirme verisi:** Gerçek öğrenci verisi geliştirme ortamına **alınmaz**. Örnek veri sahtedir.
 - **Aydınlatma metni:** Kayıt ekranında KVKK aydınlatma metni gösterilecektir. Metin, üniversitenin hukuk birimince onaylanmalıdır.
-- **Saklama süresi:** Askıda Öğün başvuru gerekçeleri, karar verildikten sonra belirli bir süre sonunda anonimleştirilecektir. Süre üniversiteyle kararlaştırılacaktır. ⚠️ **GEÇİCİ VARSAYIM (ekip kararı, 07.12.2026):** 1 akademik yıl.
+- **Saklama süresi:** Askıda Öğün başvuru gerekçeleri, karar verildikten sonra belirli bir süre sonunda anonimleştirilir. Süre üniversiteyle kararlaştırılacaktır. ⚠️ **GEÇİCİ VARSAYIM (ekip kararı, 07.12.2026):** 1 yıl (`statement_retention_days` = 365; yönetici 30–1095 gün arasında değiştirebilir).
+- **Otomatik anonimleştirme (S5):** Bakım işi her çalıştığında, kararı (`decided_at`) veya onay süresinin dolması (`expired_at`) saklama süresinden eski olan **reddedilmiş veya süresi dolmuş** başvuruların `statement` ve `decision_note` alanlarını siler ve `anonymized_at` doldurur. Bekleyen ve **halen geçerli** onaylara dokunulmaz. Durum, tarihler ve öğrenci bağlantısı korunduğu için **istatistikler değişmez** (testle doğrulandı). İşlem **idempotent**tir: `anonymized_at` dolu kayıtlar seçilmez, `FOR UPDATE SKIP LOCKED` ile iki eşzamanlı çalıştırma aynı kaydı işlemez. Her çalıştırma için içerik ve kimlik içermeyen **tek** işlem kaydı yazılır (`SUPPORT_APPLICATIONS_ANONYMIZED`: sayı ve süre). Yönetici ayrıntı ekranında "saklama süresi dolduğu için … tarihinde silindi (KVKK)" görür.
 - **Başvuru gerekçelerine erişim:** Yalnızca **yönetici** rolündeki yetkili kullanıcılar erişebilir. Görevli ve öğrenci (başvuru sahibi dışında) erişemez. Gerekçe alanı isteğe bağlıdır. Belge, gelir bilgisi veya sağlık bilgisi gibi **gereksiz kişisel veri istenmez ve saklanmaz**.
 
 ---
@@ -767,7 +805,32 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | Havuzdaki askıda öğün | `AVAILABLE` birim sayısı | Anlık |
 
 - İstatistikler doğrudan işlem tablolarından, SQL `date_trunc('day' | 'week' | 'month')` ile hesaplanır. Ayrıca tutulan bir özet tablo yoktur, bu nedenle veri tutarsızlığı riski yoktur. Performans gerekirse ileride materialized view eklenebilir.
-- **Önlenen israf bir tahmindir.** Her ilan, ağırlığın **ölçülmüş** mü (görevli girdi) yoksa **tahmini** mi (sistem ayarı, varsayılan 0,4 kg) olduğunu `portion_weight_measured` alanında saklar. Raporlarda ölçülmüş ve tahmini kısımlar ayrı gösterilecek; gerçek ölçüm bulunmayan değerler açıkça "tahmini" olarak etiketlenecektir (S5). Varsayılan değer sabit kodlanmamıştır; yönetici değiştirebilir.
+- **Önlenen israf bir tahmindir.** Her ilan, ağırlığın **ölçülmüş** mü (görevli girdi) yoksa **tahmini** mi (sistem ayarı, varsayılan 0,4 kg) olduğunu `portion_weight_measured` alanında saklar. Varsayılan değer sabit kodlanmamıştır; yönetici değiştirebilir.
+
+### 11.1. Önlenen Gıda İsrafı Hesabı (S5, uygulandı)
+
+```
+önlenen israf (kg) = Σ teslim edilen İNDİRİMLİ porsiyon × o ilanın porsiyon ağırlığı
+  ölçülmüş kg  = yalnızca portion_weight_measured = true olan ilanlar   (gerçek tartım)
+  tahmini kg   = portion_weight_measured = false olan ilanlar          (varsayılan ağırlık)
+```
+
+**Örnek (pytest ile doğrulanan senaryo):** Yemekhane A'da ağırlığı girilmemiş ilandan **100** porsiyon teslim edildi, varsayılan ağırlık **0,4 kg** → **40 kg tahmini**. Yemekhane B'de görevlinin 0,5 kg olarak tarttığı ilandan 4 porsiyon teslim edildi → **2 kg ölçülmüş**. Rapor: toplam 42 kg = **2 kg ölçülmüş + 40 kg tahmini**. Aynı dönemde 3 teslim alınmayan rezervasyon ve 1 askıda öğün **kg hesabına girmez**.
+
+| Kural | Gerekçe |
+|---|---|
+| Yalnızca **teslim edilen** porsiyon | Teslim alınmayan (no-show) yemek kurtarılmamıştır |
+| **Askıda öğün dahil değil** | Askıda öğün günün normal menüsünden verilir; israftan kurtarılan yemek değildir. Dahil edilseydi etki şişirilmiş olurdu |
+| Ölçülmüş ve tahmini **ayrı** alanlar | Gerçek tartım verisi ile varsayıma dayalı değer karıştırılmaz |
+| Her ilan kendi ağırlığını saklar | Varsayılan ağırlık sonradan değişse bile geçmiş raporlar değişmez |
+| Etiketleme | API `kg_measured`, `kg_estimated`, `kg_total`, `portions_measured`, `portions_estimated`, `is_estimate` ve `method` (açıklama metni) döner. Yönetici ekranı, CSV ve PDF'te "Tahmini (kg) – gerçek tartım değildir" ifadesi açıkça yazılır |
+
+### 11.2. Rapor ve Çıktılar (S5)
+
+- `GET /admin/reports?from=&to=&cafeteria_id=&granularity=day|week|month`: Türkiye günü sınırlarıyla dönem; gün/hafta (ISO, Pazartesi)/ay serisi (boş dönemler 0 ile doldurulur); yemekhane karşılaştırması (sunulan, indirimli teslim, kurtarma oranı, ölçülmüş/tahmini kg, askıda öğün); indirimli (sunulan, rezervasyon, teslim, no-show, mazeretli, iptal, kurtarma ve teslim oranı, öğrenci tasarrufu, farklı öğrenci); Askıda Öğün (dağıtılan, desteklenen öğrenci, başvurular); bağış (adet, öğün, TL). En fazla 366 gün; günlük gruplama en fazla 92 gün.
+- **CSV** (`GET /admin/reports.csv`): Türkçe Excel uyumlu (UTF-8 BOM, `;` ayırıcı, ondalık virgül); kişisel veri içermez; indirme işlem kaydına yazılır.
+- **PDF:** Sunucuda PDF kütüphanesi **eklenmedi** (ekip ilkesi: gereksiz teknoloji eklememek; Türkçe yazı tipi gömme ihtiyacı). Rapor sayfası yazdırmaya uygun tasarlandı (menü/filtre/düğmeler gizlenir, rapor başlığı eklenir); "Yazdır / PDF" düğmesi tarayıcının **PDF olarak kaydet** özelliğini kullanır. Grafikler ve Türkçe karakterler korunur (Edge ile üretilen PDF'te doğrulandı).
+- **Grafikler (Recharts):** teslim edilen porsiyon (indirimli + askıda öğün, yığılmış), önlenen israf (ölçülmüş + tahmini, yığılmış), yemekhane karşılaştırması (yatay). Tasarım `dataviz` Skill'inin yöntemiyle yapıldı (bkz. §24): tek eksen, ince işaretler, sabit seri renkleri (filtre rengi değiştirmez), **doğrulayıcı betikle denetlenen** renk çiftleri (renk körlüğü ayrımı ve normal görüş eşiği geçti), her grafikte lejant + "Tablo" görünümü (değer hiçbir zaman yalnızca renge veya ipucuna bağlı değildir), mobilde taşma yok. Grafik kütüphanesi yalnızca Raporlar sekmesi açıldığında yüklenir.
 - Sosyal etki göstergeleri (v1.0 §22) bu metriklerden türetilir: kurtarılan porsiyon, önlenen israf (kg), öğrenci tasarrufu, desteklenen öğrenci sayısı.
 
 ---
@@ -820,7 +883,7 @@ Yönetici aylık raporda tesis bazında artan, rezerve edilen ve teslim edilen p
 | Yönlendirme | React Router | 7.18 | Sayfa ve rol bazlı rotalar |
 | HTTP istemcisi | axios | 1.22 | API çağrıları |
 | QR | qrcode.react, html5-qrcode | 4.2 / 2.3.9 | QR gösterme (SVG) ve kamera ile okuma. Okuma kodu yalnızca görevli teslimat sekmesinde yüklenir (ayrı paket) |
-| Grafik (planlı, S5) | recharts | — | İstatistik paneli |
+| Grafik | Recharts | 3.11 | Yönetici raporları (yalnızca Raporlar sekmesinde yüklenir; S5) |
 | Veritabanı | PostgreSQL (Docker) | 16.16 | Ana veritabanı |
 | Konteyner | Docker / Docker Compose | 29.10 | Veritabanı ortamı |
 | Backend testleri | pytest, httpx | 9.2 / 0.29 | Birim ve entegrasyon testleri |
@@ -878,11 +941,11 @@ YemekDayanisma/
 │   ├── app/
 │   │   ├── main.py              # FastAPI uygulaması, CORS, router'lar
 │   │   ├── deps.py              # ortak bağımlılıklar (DB oturumu; S1: aktif kullanıcı, rol)
-│   │   ├── core/                # config.py, database.py (S1: security.py, scheduler.py)
+│   │   ├── core/                # config.py, database.py (S1: security.py, scheduler.py; S5: ratelimit.py)
 │   │   ├── models/              # SQLAlchemy modelleri (base.py: isimlendirme kuralları)
 │   │   ├── schemas/             # Pydantic şemaları
 │   │   ├── api/v1/              # health.py (S1+: auth, listings, reservations, qr, ...)
-│   │   ├── services/            # iş kuralları
+│   │   ├── services/            # iş kuralları (S5: abuse.py no-show/kısıtlama, reports.py rapor + CSV)
 │   │   └── jobs/                # APScheduler işleri
 │   ├── alembic/ + alembic.ini   # migration'lar (bağlantı adresi .env'den okunur)
 │   ├── tests/                   # pytest
@@ -975,7 +1038,7 @@ erDiagram
 | `cafeteria_service_windows` ✅ (S4) | id, cafeteria_id → cafeterias, label, start_time, end_time (TR saati, `TIME`) | CHECK end_time > start_time; çakışma ve en fazla 6 aralık kuralı serviste |
 | `staff_assignments` ✅ | user_id → users, cafeteria_id → cafeterias, created_at | PK (user_id, cafeteria_id). Yalnızca `staff` rolü atanabilir |
 | `meal_listings` ✅ | id, cafeteria_id, created_by → users, name, description, allergens, normal_price, discount_rate (ilan anındaki ayar), discounted_price (backend hesaplar), total_portions, remaining_portions, portion_weight_kg, **portion_weight_measured**, pickup_start, pickup_end, status (`ACTIVE`/`SOLD_OUT`/`CLOSED`), closed_at, created_at, updated_at | CHECK `0 <= remaining <= total`, `0 < total <= 2000`, `normal_price > 0`, `0 <= discounted_price <= normal_price`, `pickup_end > pickup_start`. INDEX (cafeteria_id, status), (status, pickup_end) |
-| `reservations` ✅ | id, listing_id → meal_listings, student_id → users, status (`RESERVED`/`PICKED_UP`/`CANCELLED`/`EXPIRED`), normal_price_snapshot, price_snapshot, reserved_at, expires_at, picked_up_at, picked_up_by → users, cancelled_at, cancel_reason (`STUDENT`/`STAFF`/`ADMIN`/`LISTING_CLOSED`), created_at, updated_at. *(no_show_excused, excused_by, excused_at, excuse_note: S5)* | CHECK: iptal durumu ⇔ cancel_reason ve cancelled_at dolu; PICKED_UP ⇒ picked_up_at dolu; expires_at > reserved_at. INDEX (status, expires_at), (student_id, reserved_at), (listing_id, status). Tek aktif rezervasyon kısmi index ile değil öğrenci satırı kilidiyle (bkz. §8.3) |
+| `reservations` ✅ | id, listing_id → meal_listings, student_id → users, status (`RESERVED`/`PICKED_UP`/`CANCELLED`/`EXPIRED`), normal_price_snapshot, price_snapshot, reserved_at, expires_at, picked_up_at, picked_up_by → users, cancelled_at, cancel_reason (`STUDENT`/`STAFF`/`ADMIN`/`LISTING_CLOSED`), **no_show_excused, excused_by → users, excused_at, excuse_note** (S5), created_at, updated_at | CHECK: iptal durumu ⇔ cancel_reason ve cancelled_at dolu; PICKED_UP ⇒ picked_up_at dolu; expires_at > reserved_at; `excuse_only_expired`: mazeret yalnızca EXPIRED kayıtta ve excused_at dolu. INDEX (status, expires_at), (student_id, reserved_at), (listing_id, status). Tek aktif rezervasyon kısmi index ile değil öğrenci satırı kilidiyle (bkz. §8.3) |
 
 **QR (iki modül için ortak)**
 
@@ -990,16 +1053,16 @@ erDiagram
 | `sponsors` ✅ | id, name, type (`INDIVIDUAL`/`CORPORATE`), is_anonymous, contact_note, user_id → users (NULL; gelecekteki sponsor paneli), created_at, updated_at | — |
 | `suspended_meal_donations` ✅ | id, sponsor_id → sponsors (NULL = anonim), meal_count, amount_tl, note, donated_on, recorded_by → users, created_at | CHECK 0 < meal_count ≤ 10000, amount_tl ≥ 0 |
 | `suspended_meals` ✅ | id, donation_id → donations, status (`AVAILABLE`/`ALLOCATED`/`USED`), created_at, used_at | INDEX (status, created_at). Birim seçimi `FOR UPDATE SKIP LOCKED` |
-| `support_applications` ✅ | id, student_id → users, status (`PENDING`/`APPROVED`/`REJECTED`/`EXPIRED`), statement (hassas, ≤1000), submitted_at, decided_by → users, decided_at, decision_note (öğrenciye gösterilir), valid_until (DATE), expired_at | Kayıt silinmez. Kısmi UNIQUE (student_id) WHERE status IN ('PENDING','APPROVED'). CHECK: APPROVED ⇒ valid_until dolu; karar ⇒ decided_at dolu |
+| `support_applications` ✅ | id, student_id → users, status (`PENDING`/`APPROVED`/`REJECTED`/`EXPIRED`), statement (hassas, ≤1000), submitted_at, decided_by → users, decided_at, decision_note (öğrenciye gösterilir), valid_until (DATE), expired_at, **anonymized_at** (S5) | Kayıt silinmez; gerekçe ve karar notu saklama süresi sonunda NULL yapılır (§10.4). Kısmi UNIQUE (student_id) WHERE status IN ('PENDING','APPROVED'). CHECK: APPROVED ⇒ valid_until dolu; karar ⇒ decided_at dolu |
 | `suspended_meal_claims` ✅ | id, suspended_meal_id → suspended_meals, student_id → users, cafeteria_id → cafeterias, status (`CLAIMED`/`USED`/`EXPIRED`/`CANCELLED`), claimed_at, expires_at, used_at, used_by → users, cancelled_at | Kısmi UNIQUE (suspended_meal_id) WHERE status IN ('CLAIMED','USED') — bir öğün iki kişiye verilemez. CHECK expires_at > claimed_at; USED ⇒ used_at |
 
 **Suistimal, kayıt ve ayarlar**
 
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
-| `user_restrictions` | id, user_id → users, reason (`NO_SHOW_LIMIT`/`MANUAL`), starts_at, ends_at, created_by → users (NULL = sistem), lifted_by, lifted_at, lift_note | CHECK ends_at > starts_at |
+| `user_restrictions` ✅ (S5) | id, user_id → users, reason (`NO_SHOW_LIMIT`/`MANUAL`), starts_at, ends_at, no_show_count, created_by → users (NULL = sistem), note, lifted_by → users, lifted_at, lift_note, created_at | CHECK ends_at > starts_at; `lift_consistency` (lifted_at ⇔ lifted_by). INDEX (user_id, ends_at). Kayıt silinmez; yalnızca **indirimli** rezervasyonu kısıtlar |
 | `audit_logs` ✅ | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
-| `system_settings` ✅ | key (PK), value (JSONB), updated_by → users, updated_at | 9 varsayılan değer migration ile eklenir (bkz. §10.1). Her anahtarın tipi ve geçerli aralığı kodda tanımlıdır; geçersiz değer reddedilir |
+| `system_settings` ✅ | key (PK), value (JSONB), updated_by → users, updated_at | 10 varsayılan değer migration'larla eklenir (bkz. §10.1; S5: `statement_retention_days`). Her anahtarın tipi ve geçerli aralığı kodda tanımlıdır; geçersiz değer reddedilir |
 
 ### 15.3. Migration Stratejisi
 
@@ -1013,7 +1076,7 @@ erDiagram
 
 Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bearer <access_token>` başlığıyla yapılır.
 
-**Hata yanıtı biçimi (S1):** Tüm hatalar `{"detail": "<Türkçe mesaj>", "code": "<makine kodu>"}` biçimindedir. Doğrulama hatalarında ek olarak `fields: [{"field", "error"}]` döner; gönderilen değer (ör. parola) yanıta **yansıtılmaz**. Örnek kodlar: `invalid_credentials`, `account_locked`, `invalid_code`, `too_many_attempts`, `invalid_session`, `refresh_race`, `forbidden`, `student_inactive`, `validation_error`.
+**Hata yanıtı biçimi (S1):** Tüm hatalar `{"detail": "<Türkçe mesaj>", "code": "<makine kodu>"}` biçimindedir. Doğrulama hatalarında ek olarak `fields: [{"field", "error"}]` döner; gönderilen değer (ör. parola) yanıta **yansıtılmaz**. Örnek kodlar: `invalid_credentials`, `account_locked`, `invalid_code`, `too_many_attempts`, `invalid_session`, `refresh_race`, `forbidden`, `student_inactive`, `validation_error`; S5: `rate_limited` (429 + `Retry-After`), `reservation_restricted` (403), `not_a_no_show`, `already_excused`, `already_lifted`, `invalid_range`, `range_too_long`, `too_many_buckets`.
 
 | Grup | Uç nokta | Rol | Sprint |
 |---|---|---|---|
@@ -1021,7 +1084,8 @@ Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bea
 | Kimlik | `POST /auth/register` (kodu yeniden göndermek için de kullanılır), `POST /auth/verify-email`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Herkes / giriş yapmış | S1 ✅ |
 | Yönetici – öğrenci listesi | `POST /admin/registry/import?dry_run=&deactivate_missing=` (CSV, en fazla 5 MB, ya hep ya hiç) | Yönetici | S1 ✅ (yalnızca API; arayüz S4) |
 | İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 ✅ |
-| Rezervasyon | `POST /reservations`, `GET /reservations/me` (aktif + geçmiş + günlük kullanım + sunucu saati), `POST /reservations/{id}/cancel` | Öğrenci | S2 ✅ |
+| Rezervasyon | `POST /reservations`, `GET /reservations/me` (aktif + geçmiş + günlük kullanım + sunucu saati + **no_show** durumu, S5), `POST /reservations/{id}/cancel` | Öğrenci | S2 ✅ |
+| No-show durumu | `GET /me/no-show` (sayaç, eşik, pencere, sayılan anlar, sayımdan düşme tarihi, aktif kısıtlama) | Öğrenci | S5 ✅ |
 | Rezervasyon QR | `GET /reservations/{id}/qr` (410: iptal / süresi dolmuş / teslim alınmış) | Öğrenci | S3 ✅ |
 | Parola sıfırlama | `POST /auth/password-reset/request`, `POST /auth/password-reset/confirm` | Herkes | S2 ✅ |
 | Görevli | `GET /staff/context`, `GET /staff/listings`, `POST /staff/listings`, `POST /staff/listings/{id}/add-portions`, `POST /staff/listings/{id}/close` | Görevli | S2 ✅ |
@@ -1031,9 +1095,9 @@ Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bea
 | Yönetici – Askıda Öğün | `GET /admin/support-applications?status=`, `GET /admin/support-applications/{id}` (gerekçe; görüntüleme kaydedilir), `POST …/{id}/approve` {valid_until?, note?}, `POST …/{id}/reject` {note?}, `GET/POST /admin/sponsors`, `PATCH /admin/sponsors/{id}`, `GET/POST /admin/donations`, `GET /admin/suspended-meals/pool` | Yönetici | S4 ✅ |
 | Yönetici – yemekhane saatleri | `PUT /admin/cafeterias/{id}/service-windows` (toptan değiştirir) | Yönetici | S4 ✅ |
 | Yönetici – kullanıcılar | `GET /admin/users?role=&q=`, `POST /admin/staff` {full_name, email, cafeteria_ids}, `PATCH /admin/staff/{id}`, `POST /admin/users/{id}/suspend` {reason}, `POST /admin/users/{id}/activate`, `GET /admin/users/{id}/audit-logs`, `GET /admin/audit-logs?action=&limit=&offset=` | Yönetici | S4 ✅ |
-| Yönetici – no-show düzeltme, kısıtlamalar | `/admin/reservations/{id}/excuse`, `/admin/restrictions` | Yönetici | S5 |
+| Yönetici – no-show düzeltme, kısıtlamalar | `GET /admin/users/{id}/no-shows` (son 90 gün + kısıtlama geçmişi), `POST /admin/reservations/{id}/excuse` {note}, `POST /admin/restrictions/{id}/lift` {note} | Yönetici | S5 ✅ |
 | İstatistik (S4 özeti) | `GET /admin/stats/overview`: bağış (adet, öğün, TL), havuz, başvurular, yemekhane bazlı ve aylık (son 6 ay, TR) dağıtım — **askıda öğün ve indirimli ayrı** | Yönetici | S4 ✅ |
-| İstatistik (tam panel) | dönem/tesis filtreli raporlar, önlenen israf (ölçülmüş/tahmini ayrı) | Yönetici | S5 |
+| İstatistik (tam panel) | `GET /admin/reports?from=&to=&cafeteria_id=&granularity=`, `GET /admin/reports.csv` (bkz. §11.1–11.2); `GET /admin/audit-logs?suspicious=true` | Yönetici | S5 ✅ |
 
 Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesinde (`/docs`, yalnızca geliştirmede) ve Postman koleksiyonunda tutulur.
 
@@ -1219,6 +1283,14 @@ Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesind
 | YDA-32 Öğrenci başvuru/takip/talep ekranları | ✅ Tamamlandı | Menü etiketi "Destek" |
 | YDA-33 Yönetici paneli | ✅ Tamamlandı | 7 sekme: özet, başvurular, havuz, yemekhaneler (saatler + atama), kullanıcılar, ayarlar (+CSV), işlem geçmişi |
 | YDA-34 Askıda Öğün uçtan uca testleri | ✅ Tamamlandı | pytest 44 test + görsel test; Postman'da yönetici/yetki uçları (talep akışı tekrar çalıştırılabilirlik nedeniyle pytest/görsel testte) |
+| YDA-35 No-show sayacı ve otomatik kısıtlama | ✅ Tamamlandı | Zamanlayıcı + satır içi; çift sayım yok; Askıda Öğün muaf |
+| YDA-36 No-show düzeltme ve kısıtlama kaldırma | ✅ Tamamlandı | API + Kullanıcılar sekmesinde "No-show" paneli |
+| YDA-37 Limitlerin yönetici tarafından değiştirilmesi | ✅ Tamamlandı | S2/S4'te yapılmıştı; S5'te saklama süresi ayarı eklendi |
+| YDA-38 İstatistik API'leri | ✅ Tamamlandı | Dönem/tesis/gruplama; ölçülmüş/tahmini kg ayrı; CSV |
+| YDA-39 İstatistik paneli + işlem geçmişi | ✅ Tamamlandı | Recharts, "Raporlar" sekmesi, yazdır/PDF, şüpheli işlem filtresi |
+| YDA-40 Suistimal ve istatistik doğruluk testleri | ✅ Tamamlandı | 31 yeni pytest testi |
+| *(S5'e eklendi)* IP hız sınırı, güvenlik başlıkları, KVKK anonimleştirme işi | ✅ Tamamlandı | Plan S6 idi (B2, B21); ekip S5 kapsamına aldı |
+| *(S5'e eklendi)* Öğrenci no-show uyarısı | ✅ Tamamlandı | Ana sayfada sürekli görünür |
 
 ---
 
@@ -1478,6 +1550,46 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 | B2, B4, B6, B8, B13, B14 | Önceki sprintlerden devam (IP hız sınırı, no-show yaptırımı S5, telefon kamerası, html5-qrcode bakımı vb.) | — | — |
 | B8, B2, B4, B5, B6 | S2'den devam (no-show yaptırımı S5, IP hız sınırı S6, yönetici arayüzü S4, e-posta uzantısı teyidi) | — | — |
 
+### 23.8. S5 Test Sonuçları ve Bilinen Sorunlar
+
+| Test | Sonuç |
+|---|---|
+| pytest | **249/249 geçti** (S1–S4'ün 218 testi dahil; ~78 sn) |
+| – No-show (15 test) | 30 günde 3 → tam 7 gün kısıtlama ve başlangıç anı; 2 no-show'da kısıtlama yok; pencere dışı kayıtlar sayılmaz; öğrenci/görevli/yönetici/ilan iptalleri sayılmaz; yasak bitince **aynı kayıtlar yeniden yasak doğurmaz**; yeni 3 no-show yeniden kısıtlar; **kısıtlı öğrenci Askıda Öğün alabilir**; süresi dolan askıda öğün kodu no-show değildir; zamanlayıcı olmadan satır içi kısıtlama (403 dönse de kayıt kalıcı); **4 eşzamanlı değerlendirme → tek kısıtlama**; zamanlayıcı tekrarında çift sayım yok; `/reservations/me` alanı; yönetici düzeltme/kaldırma, tekrar düzeltme 409, gerekçe zorunlu, yalnızca EXPIRED düzeltilebilir, yetki |
+| – KVKK / güvenlik (10 test) | 365 gün sonrası anonimleştirme (red + süresi dolmuş onay), 300 günlük kayıt / geçerli onay / bekleyen başvuruya dokunulmaz, **istatistikler aynı kalır**, tek ve içeriksiz işlem kaydı; **idempotent** (4 çalıştırma → 1 işlem); saklama süresi ayarı ve alt sınırı; yönetici ekranında `anonymized_at`; IP sınırı (429 + Retry-After + engelleme başına tek kayıt, diğer kovalar etkilenmez, doğru parolayla da engellenir, sahte X-Forwarded-For işe yaramaz, kapatılabilir); güvenlik başlıkları; şüpheli filtre |
+| – Rapor (6 test) | **100 × 0,4 kg = 40 kg tahmini** ve 4 × 0,5 kg = 2 kg ölçülmüş **ayrı**; no-show ve askıda öğün kg'ye girmez; toplam porsiyon = indirimli + askıda; öğrenci tasarrufu; **TR günü** (00:30 TR teslimi ertesi güne yazılır); haftalık/aylık; yemekhane filtresi ve karşılaştırması; aralık doğrulamaları; CSV (BOM, `;`, ondalık virgül, formül enjeksiyonu etkisiz, işlem kaydı, yetki) |
+| – Eşzamanlılık | Yeni ve mevcut eşzamanlılık testleri **10 tekrarda kararlı** |
+| Migration | S5 migration'ı geliştirme veritabanında ileri/geri/ileri; tüm zincir her test oturumunda; `alembic check` temiz. Otomatik üretimin kaçırdığı CHECK kısıtı ve ayar varsayılanı elle eklendi |
+| Lint / build | ruff temiz (87 dosya); oxlint temiz; `npm run build` başarılı (Raporlar sekmesi ayrı paket ~449 KB, yönetici paneli ~37 KB, öğrenci ana paketi ~387 KB) |
+| Postman (Newman) | **89 istek, 161/161 kontrol**; art arda iki kez (16 yeni S5 isteği). Hız sınırı, giriş kovasını kilitleyeceği için Postman'da değil pytest ve görsel testte sınanır |
+| **Görsel test (Edge, headless)** | **30/30.** Öğrenci no-show kutusunun 3 durumu (0/3, 2/3 uyarı, kırmızı kısıtlama + kalan süre) mobil ve masaüstünde; kısıtlı öğrencinin Destek sayfasına erişimi; Raporlar: grafikler, ölçülmüş/tahmini ayrımı ve "gerçek tartım değildir" notu, lejantlar, ipucu, tablo görünümü, gün/hafta/ay, yemekhane filtresi, CSV indirme, yazdırma görünümü ve **PDF üretimi** (3 sayfa, Türkçe metin doğru), mobilde taşma yok; yönetici no-show paneli (mazeretli sayma, kısıtlama kaldırma → öğrencinin kırmızı uyarısı kalkar); şüpheli işlem filtresi; saklama süresi ayarı; giriş ekranında anlaşılır 429 mesajı; konsol hatası yok. Gösterim verisi geliştirme veritabanına "[Görsel test]" etiketiyle **sahte** olarak eklendi; kısıtlama, uygulamanın kendi servis fonksiyonuyla oluşturuldu |
+
+**Testlerin bulduğu ve düzeltilen hatalar:**
+1. *(pytest)* `/reservations/me` yanıtına `no_show` alanı eklenmemişti (satır sonu farkı nedeniyle düzenleme uygulanmamıştı); düzeltildi ve testle korunuyor.
+2. *(pytest)* Bellekteki hız sınırı sayaçları testler arasında taşınıp 429 üretiyordu; her testten önce sıfırlanıyor (sınır testlerde **açık** kalıyor).
+3. *(İnceleme)* Anonimleştirilmiş başvuru yönetici ekranında "Gerekçe yazılmamış" görünecekti; `anonymized_at` eklendi ve açıkça "KVKK gereği silindi" yazıyor.
+4. *(Görsel test)* Recharts 3 lejantı alfabetik sıralıyordu (seri sırasıyla uyumsuz); sabit sıra verildi.
+5. *(Görsel test)* Rapor filtrelerinde `<label>` içindeki `<select>`'in erişilebilir adı seçili değeri de içeriyordu; açık `id`/`htmlFor` ile düzeltildi.
+6. *(Görsel inceleme)* Grafik lejantı kart dolgusunun dışına taşıyordu; yazdırmada dönem satırı iki kez çıkıyordu; düzeltildi.
+
+**Bilerek değiştirilen önceki davranış:** S2 zamanlayıcı testi, bakım işinin yeni `anonymized` sonuç alanını içerecek şekilde güncellendi (asıl kontroller değişmedi). Başka hiçbir önceki test değiştirilmedi.
+
+**Bilinen sorunlar ve sınırlamalar (S5 sonu):**
+
+| # | Konu | Etki | Plan |
+|---|---|---|---|
+| B2 | ✅ **Çözüldü (S5):** IP bazlı hız sınırı | — | — |
+| B8 | ✅ **Çözüldü (S5):** no-show yaptırımı | — | — |
+| B21 | ✅ **Çözüldü (S5):** gerekçe anonimleştirme otomatik | — | — |
+| B24 | Hız sınırı sayaçları süreç belleğinde | Çok süreçli/çok sunuculu kurulumda sınır süreç başına uygulanır; yeniden başlatmada sıfırlanır | Üretimde ters vekilde de sınır (S6 dağıtım notu) |
+| B25 | Aynı ağdan (ör. kampüs NAT) çıkan çok sayıda öğrenci aynı IP'yi paylaşabilir | Yoğun anlarda meşru kullanıcı 429 alabilir | Sınırlar cömert tutuldu; pilotta işlem kayıtlarıyla izlenip ayarlanmalı |
+| B26 | PDF tarayıcının yazdırma özelliğiyle üretilir | Görünüm tarayıcıya göre küçük farklılık gösterebilir; sunucu tarafında zamanlanmış PDF yok | Gerekirse ileride sunucu tarafı PDF |
+| B27 | Eşik/süre ayarı değişince mevcut sayaç geriye dönük yeniden değerlendirilmez; değerlendirme bir sonraki no-show'da yapılır. Mazeret, mevcut kısıtlamayı kaldırmaz | Tasarım gereği (yönetici kısıtlamayı ayrıca kaldırır) | Belgelendi |
+| B28 | Uygulamada koyu tema yok; grafikler yalnızca açık zemin için doğrulandı | — | Koyu tema eklenirse renkler koyu zemine göre yeniden doğrulanmalı |
+| B29 | Geliştirme veritabanında askıda öğün teslim verisi yok (S4 migration geri-ileri testinde silindi); görsel testteki grafikte turuncu seri boş | Yalnızca yerel veri; askıda öğünün rapora yansıması pytest'te gerçek QR akışıyla doğrulandı | — |
+| B30 | Postman ve görsel test, geliştirme veritabanına "[Görsel test]" ilanları ve sahte kayıtlar ekler | Yalnızca yerel geliştirme verisi | Gerekirse veritabanı sıfırlanıp seed çalıştırılır |
+| B4, B6, B13, B14, B19, B20, B22, B23 | Önceki sprintlerden devam (hesap kilidinin kötüye kullanımı, e-posta uzantısı teyidi, telefon kamerası, html5-qrcode bakımı, servis saatleri vb.) | — | — |
+
 ---
 
 ## 24. MCP ve Skills Kullanımı
@@ -1489,12 +1601,13 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 - **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
 - **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
 
-### 24.2. Kullanım Durumu (S4 sonu, 07.12.2026)
+### 24.2. Kullanım Durumu (S5 sonu, 07.12.2026)
 
 | Tür | Kullanılan | Açıklama |
 |---|---|---|
-| MCP sunucusu | **Kullanılmadı** | S0–S4 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| MCP sunucusu | **Kullanılmadı** | S0–S5 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
 | Skill | **1 kez çağrıldı, kullanılamadı** | S2'de görsel test için `claude-in-chrome` Skill'i çağrıldı; kullanıcı Chrome eklentisini kurmamayı tercih ettiği için **hiçbir tarayıcı işlemi bu Skill ile yapılmadı**. S0, S1, S3 ve S4'te Skill kullanılmadı. Görsel testler Playwright + Microsoft Edge ile yapıldı (bkz. §25) |
+| Skill | **`dataviz` (S5, kullanıldı)** | Grafik kodu yazılmadan önce yüklendi. Ondan alınanlar: grafik türü seçimi (zaman serisi için yığılmış çubuk, karşılaştırma için yatay çubuk, tek sayılar için özet kutusu), tek eksen kuralı, sabit seri renkleri, lejant + tablo görünümü zorunluluğu, işaret ölçüleri. Skill'in **renk doğrulayıcı betiği** (`validate_palette.js`) iki renk çifti için çalıştırıldı (mavi/turuncu ve mavi/su yeşili: renk körlüğü ayrımı ΔE 26,6 ve 22,2, normal görüş 35,2 ve 23,0 → geçti; ikincil rengin beyaz zemindeki kontrastı 3:1'in altında → uyarı, bu yüzden her grafiğe tablo görünümü ve lejant eklendi). Koyu tema uygulamada olmadığı için koyu mod doğrulaması yapılmadı |
 
 Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
 
@@ -1599,6 +1712,10 @@ Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencileri
 | A30 | Askıda öğün zamanı (v2.4) | "Servis saatlerinde" (tanımsız) | Yemekhane servis aralıkları (TR saati); kod süresi aralık bitişini aşamaz | Ekip kararı |
 | A31 | Görevli hesabı oluşturma (v2.4) | Seed betiği | Yönetici paneli; parolayı görevli "Parolamı unuttum" ile belirler | Parolanın düz metin dolaşmaması |
 | A32 | Askıda öğün hakkı ve havuz (v2.4) | Onay sonrası hak | Onay öğün ayırmaz; öğün talepte ayrılır; iade kuralları §9.5 | Ekip kararı: iade kuralları açıkça tanımlansın |
+| A33 | No-show yaptırımının kapsamı (v2.5) | "Rezervasyon yasağı" | Yalnızca **indirimli** rezervasyon; Askıda Öğün etkilenmez | Ekip kararı (S5) |
+| A34 | Önlenen israf (v2.5) | Tek "tahmini kg" | Ölçülmüş ve tahmini kg ayrı; yalnızca teslim edilen indirimli porsiyon; askıda öğün hariç | Ekip notu: tartım verisiyle tahmin karıştırılmasın (S5) |
+| A35 | PDF rapor (v2.5) | Belirtilmemiş | Tarayıcı yazdırma ile PDF; sunucu PDF kütüphanesi yok | Gereksiz bağımlılıktan kaçınma (S5) |
+| A36 | IP hız sınırı ve anonimleştirme işi (v2.5) | S6 / tanımsız | S5'te uygulandı | Ekip S5 kapsamına aldı |
 
 ## Ek B: v1.0 İçindekiler Eşlemesi
 

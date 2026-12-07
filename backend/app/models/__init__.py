@@ -10,6 +10,7 @@ from app.models.enums import (
     ListingStatus,
     QrKind,
     ReservationStatus,
+    RestrictionReason,
     RevokeReason,
     SponsorType,
     SupportApplicationStatus,
@@ -20,6 +21,7 @@ from app.models.enums import (
 )
 from app.models.meal import MealListing, Reservation
 from app.models.qr import QrToken
+from app.models.restriction import UserRestriction
 from app.models.student_registry import StudentRegistry
 from app.models.support import (
     Sponsor,
@@ -32,6 +34,8 @@ from app.models.system_setting import SystemSetting
 from app.models.user import User
 
 __all__ = [
+    "RestrictionReason",
+    "UserRestriction",
     "CafeteriaServiceWindow",
     "ClaimStatus",
     "Sponsor",

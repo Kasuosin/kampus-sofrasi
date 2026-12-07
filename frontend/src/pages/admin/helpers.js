@@ -65,4 +65,11 @@ export const ACTION_LABELS = {
   VERIFICATION_CODE_SENT: 'Doğrulama kodu gönderildi',
   VERIFICATION_FAILED: 'Hatalı doğrulama kodu',
   REFRESH_TOKEN_REUSE: 'Şüpheli oturum (token tekrar kullanımı)',
+  RATE_LIMITED: 'İstek sınırı aşıldı (IP)',
+  SUSPICIOUS_QR_SCANNING: 'Şüpheli: çok sayıda geçersiz okutma',
+  RESTRICTION_APPLIED: 'No-show kısıtlaması uygulandı',
+  RESTRICTION_LIFTED: 'Kısıtlama kaldırıldı',
+  NO_SHOW_EXCUSED: 'No-show düzeltildi (mazeretli)',
+  SUPPORT_APPLICATIONS_ANONYMIZED: 'Başvuru gerekçeleri anonimleştirildi (KVKK)',
+  REPORT_EXPORTED: 'Rapor dışa aktarıldı',
 }

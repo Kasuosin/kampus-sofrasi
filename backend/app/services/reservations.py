@@ -12,6 +12,7 @@ Değişmez kural: ilan.remaining + (RESERVED + PICKED_UP) = ilan.total
 
 import uuid
 from collections import Counter
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from sqlalchemy import and_, case, func, or_, select, update
@@ -27,7 +28,7 @@ from app.models import (
     ReservationStatus,
     User,
 )
-from app.services import audit
+from app.services import abuse, audit
 from app.services import qr as qr_service
 from app.services import settings as settings_service
 
@@ -77,7 +78,12 @@ def create(db: Session, student: User, listing_id: uuid.UUID, ip: str | None) ->
     # Süresi geçmiş ama zamanlayıcının henüz işlemediği kendi rezervasyonlarını şimdi kapat
     expire_due(db, now, student_id=student.id)
 
-    # S5: no-show kısıtlaması kontrolü burada yapılacak (user_restrictions)
+    # No-show kısıtlaması (yalnızca indirimli rezervasyon; askıda öğünü etkilemez)
+    try:
+        abuse.ensure_can_reserve(db, student, now)
+    except AppError:
+        db.commit()  # satır içi süre aşımı yeni bir kısıtlama oluşturmuş olabilir: kaydet
+        raise
 
     active = db.scalar(
         select(func.count()).where(
@@ -187,7 +193,7 @@ def cancel_by_student(
         db.rollback()
         raise AppError(409, "not_cancellable", "Bu rezervasyon iptal edilemez.")
     if reservation.expires_at <= now:
-        _expire(db, [reservation.id], {reservation.listing_id: 1}, now)
+        _expire(db, [reservation.id], {reservation.listing_id: 1}, now, [reservation.student_id])
         db.commit()
         raise AppError(409, "reservation_expired", "Rezervasyonun süresi dolmuş.")
 
@@ -211,7 +217,11 @@ def cancel_by_student(
 
 
 def _expire(
-    db: Session, ids: list[uuid.UUID], per_listing: dict[uuid.UUID, int], now: datetime
+    db: Session,
+    ids: list[uuid.UUID],
+    per_listing: dict[uuid.UUID, int],
+    now: datetime,
+    student_ids: Iterable[uuid.UUID],
 ) -> None:
     db.execute(
         update(Reservation)
@@ -224,6 +234,8 @@ def _expire(
     qr_service.revoke_for_reservations(db, ids, now)
     for rid in ids:
         audit.record(db, "RESERVATION_EXPIRED", entity_type="reservation", entity_id=rid)
+    # Teslim alınmayan rezervasyon = no-show → eşik aşıldıysa kısıtlama (dok. §10.2)
+    abuse.evaluate(db, student_ids, now)
 
 
 def expire_due(
@@ -235,7 +247,7 @@ def expire_due(
     satır atlanır; aynı rezervasyon asla iki kez iade edilmez.
     """
     stmt = (
-        select(Reservation.id, Reservation.listing_id)
+        select(Reservation.id, Reservation.listing_id, Reservation.student_id)
         .where(Reservation.status == ReservationStatus.RESERVED, Reservation.expires_at <= now)
         .order_by(Reservation.expires_at)
         .limit(batch)
@@ -246,7 +258,13 @@ def expire_due(
     rows = db.execute(stmt).all()
     if not rows:
         return 0
-    _expire(db, [r.id for r in rows], Counter(r.listing_id for r in rows), now)
+    _expire(
+        db,
+        [r.id for r in rows],
+        Counter(r.listing_id for r in rows),
+        now,
+        {r.student_id for r in rows},
+    )
     return len(rows)
 
 

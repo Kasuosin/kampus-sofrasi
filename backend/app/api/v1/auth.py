@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Request, Response, status
 
 from app.core.config import get_settings
-from app.deps import CurrentUser, DbSession, Mailer, client_ip
+from app.deps import CurrentUser, DbSession, Mailer, client_ip, rate_limit
 from app.models import User
 from app.schemas.auth import (
     LoginRequest,
@@ -64,7 +64,12 @@ def _token_response(response: Response, tokens: auth_service.IssuedTokens) -> To
 RefreshCookie = Annotated[str | None, Cookie(alias=get_settings().refresh_cookie_name)]
 
 
-@router.post("/register", status_code=status.HTTP_202_ACCEPTED, response_model=MessageResponse)
+@router.post(
+    "/register",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=MessageResponse,
+    dependencies=[rate_limit("auth_register")],
+)
 def register(body: RegisterRequest, request: Request, db: DbSession, mailer: Mailer):
     """1. adım: Öğrenci numarası listede ise üniversite e-postasına kod gönderilir.
 
@@ -74,7 +79,12 @@ def register(body: RegisterRequest, request: Request, db: DbSession, mailer: Mai
     return MessageResponse(message=REGISTER_MESSAGE)
 
 
-@router.post("/verify-email", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
+@router.post(
+    "/verify-email",
+    status_code=status.HTTP_201_CREATED,
+    response_model=MessageResponse,
+    dependencies=[rate_limit("auth_verify")],
+)
 def verify_email(body: VerifyEmailRequest, request: Request, db: DbSession):
     """2. adım: Kod doğrulanır, parola belirlenir ve hesap etkinleştirilir."""
     auth_service.complete_registration(
@@ -90,7 +100,10 @@ RESET_MESSAGE = (
 
 
 @router.post(
-    "/password-reset/request", status_code=status.HTTP_202_ACCEPTED, response_model=MessageResponse
+    "/password-reset/request",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=MessageResponse,
+    dependencies=[rate_limit("auth_reset_request")],
 )
 def password_reset_request(
     body: PasswordResetRequest, request: Request, db: DbSession, mailer: Mailer
@@ -100,7 +113,11 @@ def password_reset_request(
     return MessageResponse(message=RESET_MESSAGE)
 
 
-@router.post("/password-reset/confirm", response_model=MessageResponse)
+@router.post(
+    "/password-reset/confirm",
+    response_model=MessageResponse,
+    dependencies=[rate_limit("auth_verify")],
+)
 def password_reset_confirm(
     body: PasswordResetConfirm, request: Request, db: DbSession, mailer: Mailer
 ):
@@ -113,7 +130,7 @@ def password_reset_confirm(
     )
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[rate_limit("auth_login")])
 def login(body: LoginRequest, request: Request, response: Response, db: DbSession):
     tokens = auth_service.login(db, body.username, body.password, client_ip(request))
     return _token_response(response, tokens)

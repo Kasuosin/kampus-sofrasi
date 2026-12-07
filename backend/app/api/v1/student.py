@@ -6,15 +6,18 @@ from fastapi import APIRouter, Request, status
 
 from app.core import time as clock
 from app.core.errors import AppError
-from app.deps import DbSession, StudentUser, client_ip
+from app.deps import DbSession, StudentUser, client_ip, rate_limit
 from app.models import ListingStatus
 from app.schemas.meals import (
     ListingOut,
     MyReservationsOut,
+    NoShowStatusOut,
     QrOut,
     ReservationCreate,
     ReservationOut,
+    RestrictionOut,
 )
+from app.services import abuse
 from app.services import listings as listing_service
 from app.services import qr as qr_service
 from app.services import reservations as reservation_service
@@ -38,7 +41,12 @@ def listing_detail(listing_id: uuid.UUID, db: DbSession, _: StudentUser):
     return match[0]
 
 
-@router.post("/reservations", status_code=status.HTTP_201_CREATED, response_model=ReservationOut)
+@router.post(
+    "/reservations",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ReservationOut,
+    dependencies=[rate_limit("reservation_create")],
+)
 def create_reservation(
     body: ReservationCreate, request: Request, db: DbSession, student: StudentUser
 ):
@@ -58,6 +66,7 @@ def my_reservations(db: DbSession, student: StudentUser):
         history=reservation_service.history_for(db, student),
         today_used=used,
         daily_limit=limit,
+        no_show=_no_show_out(db, student),
     )
 
 
@@ -78,3 +87,24 @@ def cancel_reservation(
     reservation_id: uuid.UUID, request: Request, db: DbSession, student: StudentUser
 ):
     return reservation_service.cancel_by_student(db, student, reservation_id, client_ip(request))
+
+
+def _no_show_out(db, student) -> NoShowStatusOut:
+    s = abuse.status_for(db, student.id)
+    return NoShowStatusOut(
+        window_days=s.window_days,
+        threshold=s.threshold,
+        restriction_days=s.restriction_days,
+        count=s.count,
+        counted_at=s.counted_at,
+        next_drop_at=s.next_drop_at,
+        restriction=RestrictionOut.model_validate(s.restriction) if s.restriction else None,
+    )
+
+
+@router.get("/me/no-show", response_model=NoShowStatusOut)
+def my_no_show(db: DbSession, student: StudentUser):
+    """No-show sayacı ve (varsa) aktif indirimli rezervasyon kısıtlaması."""
+    if reservation_service.expire_due(db, clock.utcnow(), student_id=student.id):
+        db.commit()
+    return _no_show_out(db, student)

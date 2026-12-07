@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import APIRouter, Request, status
 
-from app.deps import DbSession, StaffUser, client_ip
+from app.deps import DbSession, StaffUser, client_ip, rate_limit
 from app.schemas.meals import (
     AddPortions,
     DeliveryHistoryItem,
@@ -58,7 +58,9 @@ def create_listing(body: ListingCreate, request: Request, db: DbSession, staff: 
     return _out(listing_service.ListingWithCounts(listing, 0, 0, 0, 0))
 
 
-@router.post("/deliveries/verify", response_model=DeliveryOut)
+@router.post(
+    "/deliveries/verify", response_model=DeliveryOut, dependencies=[rate_limit("delivery_verify")]
+)
 def verify_delivery(body: DeliveryVerify, request: Request, db: DbSession, staff: StaffUser):
     """QR'ı (veya kısa kodu) doğrular; tüm kontroller geçerse teslimatı atomik olarak tamamlar.
 

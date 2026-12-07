@@ -35,6 +35,7 @@ def _row(r: support_service.ApplicationRow) -> AdminApplicationRow:
         submitted_at=a.submitted_at,
         decided_at=a.decided_at,
         valid_until=a.valid_until,
+        anonymized_at=a.anonymized_at,
     )
 
 

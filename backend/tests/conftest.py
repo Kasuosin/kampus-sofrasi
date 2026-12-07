@@ -46,6 +46,7 @@ from sqlalchemy import text  # noqa: E402
 
 from alembic import command  # noqa: E402
 from app.core.database import SessionLocal, engine  # noqa: E402
+from app.core.ratelimit import limiter  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import StudentRegistry, User, UserRole, UserStatus  # noqa: E402
@@ -70,6 +71,14 @@ def test_database():
     command.upgrade(cfg, "head")
     yield
     engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """IP hız sınırı sayaçları süreç belleğindedir; testler birbirinin sayacını tüketmesin."""
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture(autouse=True)

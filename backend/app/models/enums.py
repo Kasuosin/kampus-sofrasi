@@ -70,6 +70,11 @@ class ClaimStatus(StrEnum):
     CANCELLED = "CANCELLED"  # öğrenci iptal etti → öğün havuza döner
 
 
+class RestrictionReason(StrEnum):
+    NO_SHOW_LIMIT = "NO_SHOW_LIMIT"  # otomatik: penceredeki no-show sayısı eşiğe ulaştı
+    MANUAL = "MANUAL"  # yönetici
+
+
 class CancelReason(StrEnum):
     STUDENT = "STUDENT"  # günlük limite SAYILIR
     STAFF = "STAFF"  # sayılmaz

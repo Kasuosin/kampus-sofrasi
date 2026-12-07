@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     verification_resend_seconds: int = 60
     verification_max_per_hour: int = 5
 
+    # --- Kötüye kullanım önleme ---
+    rate_limit_enabled: bool = True
+    # Yalnızca güvenilir bir ters vekil sunucu arkasında true yapın (X-Forwarded-For)
+    trust_proxy_headers: bool = False
+
     # --- Zamanlanmış işler (APScheduler) ---
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = Field(60, ge=10, le=600)

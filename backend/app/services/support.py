@@ -256,6 +256,47 @@ def reject(
     return app
 
 
+def anonymize_statements(db: Session, now: datetime, batch: int = 500) -> int:
+    """KVKK: saklama süresi dolan başvuruların gerekçe ve karar notunu siler (commit etmez).
+
+    - Süre, kararın (veya onay süresinin dolmasının) üzerinden `statement_retention_days` gündür.
+    - Beklemedeki ve halen geçerli onaylara dokunulmaz.
+    - Durum, tarihler ve öğrenci bağlantısı korunur: istatistikler değişmez.
+    - İdempotent: anonymized_at dolu kayıtlar seçilmez; FOR UPDATE SKIP LOCKED ile eşzamanlı iki
+      çalıştırma aynı kaydı işlemez.
+    """
+    days = int(settings_service.get(db, "statement_retention_days"))
+    cutoff = now - timedelta(days=days)
+    ids = db.scalars(
+        select(SupportApplication.id)
+        .where(
+            SupportApplication.anonymized_at.is_(None),
+            SupportApplication.status.in_(
+                [SupportApplicationStatus.REJECTED, SupportApplicationStatus.EXPIRED]
+            ),
+            func.coalesce(SupportApplication.expired_at, SupportApplication.decided_at) < cutoff,
+        )
+        .limit(batch)
+        .with_for_update(skip_locked=True)
+    ).all()
+    if not ids:
+        return 0
+    db.execute(
+        update(SupportApplication)
+        .where(SupportApplication.id.in_(ids), SupportApplication.anonymized_at.is_(None))
+        .values(statement=None, decision_note=None, anonymized_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    # Tek toplu kayıt; içerik veya kimlik YAZILMAZ
+    audit.record(
+        db,
+        "SUPPORT_APPLICATIONS_ANONYMIZED",
+        entity_type="support_application",
+        details={"count": len(ids), "retention_days": days},
+    )
+    return len(ids)
+
+
 # =============================================================================== havuz
 
 

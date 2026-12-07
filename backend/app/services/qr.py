@@ -265,6 +265,28 @@ def _fail(
     return error
 
 
+def _flag_suspicious_scanning(db: Session, staff: User, cafeteria_id: uuid.UUID, ip: str | None):
+    """Hatalı okutma sınırına ulaşan görevliyi şüpheli işlem olarak bir kez kaydeder."""
+    already = db.scalar(
+        select(func.count()).where(
+            AuditLog.action == "SUSPICIOUS_QR_SCANNING",
+            AuditLog.actor_id == staff.id,
+            AuditLog.created_at > func.now() - FAILED_WINDOW,
+        )
+    )
+    if not already:
+        audit.record(
+            db,
+            "SUSPICIOUS_QR_SCANNING",
+            actor_id=staff.id,
+            entity_type="cafeteria",
+            entity_id=cafeteria_id,
+            details={"failed_attempts_window_minutes": int(FAILED_WINDOW.total_seconds() // 60)},
+            ip_address=ip,
+        )
+        db.commit()
+
+
 def verify_and_deliver(
     db: Session, staff: User, cafeteria_id: uuid.UUID, raw_code: str, ip: str | None
 ) -> Delivery:
@@ -287,6 +309,7 @@ def verify_and_deliver(
         )
     )
     if recent_failures >= MAX_FAILED_VERIFICATIONS:
+        _flag_suspicious_scanning(db, staff, cafeteria_id, ip)
         raise AppError(
             429,
             "too_many_failed_scans",

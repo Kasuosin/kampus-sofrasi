@@ -34,6 +34,7 @@ def run_maintenance(now: datetime | None = None) -> dict:
                 "closed": 0,
                 "claims_expired": 0,
                 "approvals_expired": 0,
+                "anonymized": 0,
             }
         expired = 0
         while True:  # büyük birikimlerde toplu (500'lük) işle
@@ -49,15 +50,22 @@ def run_maintenance(now: datetime | None = None) -> dict:
             if n < 500:
                 break
         approvals_expired = support.expire_approvals(db, now)
+        anonymized = 0
+        while True:  # KVKK: saklama süresi dolan başvuru gerekçeleri
+            n = support.anonymize_statements(db, now)
+            anonymized += n
+            if n < 500:
+                break
         db.commit()  # advisory xact lock da burada serbest kalır
-    if expired or closed or claims_expired or approvals_expired:
+    if expired or closed or claims_expired or approvals_expired or anonymized:
         logger.info(
             "Bakım: %d rezervasyon süresi doldu, %d ilan kapandı, %d askıda öğün kodu doldu, "
-            "%d onayın süresi bitti",
+            "%d onayın süresi bitti, %d başvuru gerekçesi anonimleştirildi",
             expired,
             closed,
             claims_expired,
             approvals_expired,
+            anonymized,
         )
     return {
         "skipped": False,
@@ -65,4 +73,5 @@ def run_maintenance(now: datetime | None = None) -> dict:
         "closed": closed,
         "claims_expired": claims_expired,
         "approvals_expired": approvals_expired,
+        "anonymized": anonymized,
     }

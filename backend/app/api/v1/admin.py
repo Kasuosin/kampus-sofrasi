@@ -1,7 +1,8 @@
 import uuid
+from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 from fastapi.responses import JSONResponse
 
 from app.core.errors import AppError
@@ -16,7 +17,9 @@ from app.schemas.meals import (
 )
 from app.schemas.registry import ImportResultOut
 from app.schemas.support import ServiceWindowsUpdate
+from app.services import audit
 from app.services import cafeterias as cafeteria_service
+from app.services import reports as report_service
 from app.services import settings as settings_service
 from app.services import stats as stats_service
 from app.services import support as support_service
@@ -184,3 +187,40 @@ def get_settings_(db: DbSession, _: AdminUser):
 def update_settings(body: SettingsUpdate, request: Request, db: DbSession, admin: AdminUser):
     values = settings_service.update(db, body.values, admin.id, client_ip(request))
     return _settings_out(values)
+
+
+def _report_params(
+    date_from: Annotated[date, Query(alias="from")],
+    date_to: Annotated[date, Query(alias="to")],
+    cafeteria_id: uuid.UUID | None = None,
+    granularity: Annotated[str, Query(pattern="^(day|week|month)$")] = "day",
+) -> report_service.ReportParams:
+    return report_service.ReportParams(date_from, date_to, cafeteria_id, granularity)
+
+
+ReportQuery = Annotated[report_service.ReportParams, Depends(_report_params)]
+
+
+@router.get("/reports")
+def report(params: ReportQuery, db: DbSession, _: AdminUser):
+    """Dönemsel rapor (TR saati). Önlenen israf: ölçülmüş ve tahmini kg AYRI verilir."""
+    return report_service.build(db, params)
+
+
+@router.get("/reports.csv")
+def report_csv(params: ReportQuery, request: Request, db: DbSession, admin: AdminUser):
+    data = report_service.build(db, params)
+    audit.record(
+        db,
+        "REPORT_EXPORTED",
+        actor_id=admin.id,
+        details={"format": "csv", **data["params"]},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    name = f"rapor_{params.date_from}_{params.date_to}.csv"
+    return Response(
+        content=report_service.to_csv(data).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

@@ -138,6 +138,9 @@ class SupportApplication(UUIDPrimaryKeyMixin, Base):
     decision_note: Mapped[str | None] = mapped_column(String(500))
     valid_until: Mapped[date | None] = mapped_column(Date)  # bu tarih DAHİL geçerli (TR günü)
     expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # KVKK: gerekçe ve not, saklama süresi sonunda silinir (statement=NULL); durum ve tarihler
+    # istatistik için korunur (dok. §10.4)
+    anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SuspendedMealClaim(UUIDPrimaryKeyMixin, Base):

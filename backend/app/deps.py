@@ -9,10 +9,13 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
+from app.core.ratelimit import LIMITS, limiter
 from app.core.security import decode_access_token
 from app.models import User, UserRole
+from app.services import audit
 from app.services.auth import ensure_user_can_act
 from app.services.email import EmailSender, get_email_sender
 
@@ -25,7 +28,44 @@ _UNAUTHORIZED_HEADERS = {"WWW-Authenticate": "Bearer"}
 
 
 def client_ip(request: Request) -> str | None:
+    """İstemci IP'si. Uygulama ters vekil sunucu arkasındaysa TRUST_PROXY_HEADERS=true ile
+    X-Forwarded-For'daki ilk adres kullanılır. Doğrudan erişimde bu başlık sahtelenebileceği için
+    varsayılan KAPALIDIR."""
+    if get_settings().trust_proxy_headers:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()[:45]
     return request.client.host if request.client else None
+
+
+def rate_limit(bucket: str):
+    """IP bazlı hız sınırı bağımlılığı (core/ratelimit.py LIMITS). Aşılırsa 429 + Retry-After.
+    Yeni bir engelleme dönemi başladığında şüpheli işlem olarak kaydedilir."""
+    limit, window = LIMITS[bucket]
+
+    def _dep(request: Request, db: DbSession) -> None:
+        if not get_settings().rate_limit_enabled:
+            return
+        ip = client_ip(request) or "unknown"
+        retry, new_block = limiter.hit(bucket, ip, limit, window)
+        if retry is None:
+            return
+        if new_block:
+            audit.record(
+                db,
+                "RATE_LIMITED",
+                details={"bucket": bucket, "limit": limit, "window_seconds": window},
+                ip_address=ip,
+            )
+            db.commit()
+        raise AppError(
+            429,
+            "rate_limited",
+            f"Çok fazla istek gönderildi. Lütfen {retry} saniye sonra tekrar deneyin.",
+            {"Retry-After": str(retry)},
+        )
+
+    return Depends(_dep)
 
 
 def get_current_user(

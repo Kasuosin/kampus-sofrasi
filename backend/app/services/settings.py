@@ -40,6 +40,9 @@ RULES: dict[str, Rule] = {
     "no_show_threshold": Rule(int, 3, 1, 10, "Kısıtlama için no-show sayısı"),
     "restriction_days": Rule(int, 7, 1, 60, "Kısıtlama süresi (gün)"),
     "daily_suspended_meal_limit": Rule(int, 1, 1, 3, "Günlük askıda öğün limiti"),
+    # KVKK: Askıda Öğün başvuru gerekçeleri bu kadar gün sonra otomatik anonimleştirilir
+    # (geçici varsayım: 1 yıl)
+    "statement_retention_days": Rule(int, 365, 30, 1095, "Başvuru gerekçesi saklama süresi (gün)"),
     # VARSAYIM: güz dönemi sonu; Askıda Öğün onaylarının varsayılan bitiş tarihi
     "academic_term_end": Rule(date, "2027-01-31", None, None, "Akademik dönem sonu"),
 }

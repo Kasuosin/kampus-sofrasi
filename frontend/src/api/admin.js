@@ -7,6 +7,24 @@ const put = async (url, body) => (await apiClient.put(url, body)).data
 
 // İstatistik
 export const getOverview = () => get('/admin/stats/overview')
+export const getReport = (params) => get('/admin/reports', params)
+/** CSV'yi yetkili istekle indirir (Authorization başlığı gerektiği için düz bağlantı kullanılamaz). */
+export async function downloadReportCsv(params) {
+  const res = await apiClient.get('/admin/reports.csv', { params, responseType: 'blob' })
+  const url = URL.createObjectURL(res.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `rapor_${params.from}_${params.to}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
+// No-show ve kısıtlamalar
+export const getUserNoShows = (userId) => get(`/admin/users/${userId}/no-shows`)
+export const excuseNoShow = (reservationId, note) => post(`/admin/reservations/${reservationId}/excuse`, { note })
+export const liftRestriction = (restrictionId, note) => post(`/admin/restrictions/${restrictionId}/lift`, { note })
 
 // Başvurular
 export const listApplications = (status) => get('/admin/support-applications', status ? { status } : {})

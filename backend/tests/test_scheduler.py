@@ -48,6 +48,7 @@ def test_maintenance_expires_and_reopens_listing(db, fake_clock):
         "closed": 0,
         "claims_expired": 0,
         "approvals_expired": 0,
+        "anonymized": 0,  # S5: KVKK anonimleştirme sonucu da raporlanır
     }
     db.expire_all()
     assert db.get(MealListing, listing.id).status == ListingStatus.ACTIVE

@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { activateUser, createStaff, getUserAudit, listCafeterias, listUsers, suspendUser, updateStaff } from '../../api/admin'
+import {
+  activateUser,
+  createStaff,
+  excuseNoShow,
+  getUserAudit,
+  getUserNoShows,
+  liftRestriction,
+  listCafeterias,
+  listUsers,
+  suspendUser,
+  updateStaff,
+} from '../../api/admin'
 import { Alert } from '../../components/ui'
 import { formatDateTime } from '../../utils/format'
 import { Btn, Card, Input, Table, Td } from './common'
@@ -31,6 +42,86 @@ function History({ user, onClose }) {
             </tr>
           ))}
         </Table>
+      )}
+    </div>
+  )
+}
+
+/** Teslim alınmayan rezervasyonlar ve kısıtlamalar; yönetici kaydı düzeltebilir veya kısıtlamayı kaldırabilir. */
+function NoShowPanel({ user, onClose }) {
+  const [data, setData] = useState(null)
+  const [note, setNote] = useState({}) // { [id]: metin }
+  const { busy, message, run } = useAction()
+  useEffect(() => {
+    getUserNoShows(user.id).then(setData)
+  }, [user.id])
+  const noteFor = (id) => (note[id] || '').trim()
+  const noteInput = (id, label) => (
+    <input
+      aria-label={label}
+      placeholder="Gerekçe (zorunlu)"
+      value={note[id] || ''}
+      onChange={(e) => setNote({ ...note, [id]: e.target.value })}
+      className="w-44 rounded-lg border border-gray-300 px-2 py-1 text-sm"
+      maxLength={300}
+    />
+  )
+  return (
+    <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4" data-testid="user-no-shows">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="font-semibold text-gray-900">Teslim alınmayan rezervasyonlar: {user.display_name}</p>
+        <Btn variant="secondary" onClick={onClose}>Kapat</Btn>
+      </div>
+      {message && <Alert kind={message.kind}>{message.text}</Alert>}
+      {!data ? (
+        <p className="text-sm text-gray-500">Yükleniyor…</p>
+      ) : (
+        <>
+          <p className="mb-3 text-sm text-gray-700">
+            Sayılan: <strong>{data.count}/{data.threshold}</strong> (son {data.window_days} gün; son kısıtlamadan sonrakiler). Mazeretli sayılan kayıt sayaçtan düşer; mevcut kısıtlama ayrıca kaldırılmalıdır.
+          </p>
+          <h3 className="mb-1 text-sm font-semibold text-gray-800">Kısıtlamalar</h3>
+          <Table head={['Başlangıç', 'Bitiş', 'Durum', '']} empty="Kısıtlama yok.">
+            {data.restrictions.map((r) => (
+              <tr key={r.id}>
+                <Td className="whitespace-nowrap">{formatDateTime(r.starts_at)}</Td>
+                <Td className="whitespace-nowrap">{formatDateTime(r.ends_at)}</Td>
+                <Td>{r.lifted_at ? `Kaldırıldı (${r.lift_note})` : r.active ? <span className="font-semibold text-red-700">Aktif</span> : 'Süresi doldu'}</Td>
+                <Td>
+                  {r.active && (
+                    <div className="flex flex-wrap gap-2">
+                      {noteInput(r.id, 'Kaldırma gerekçesi')}
+                      <Btn disabled={busy || noteFor(r.id).length < 3} onClick={() => run(() => liftRestriction(r.id, noteFor(r.id)), 'Kısıtlama kaldırıldı.').then((d) => d && setData(d))}>
+                        Kaldır
+                      </Btn>
+                    </div>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </Table>
+          <h3 className="mb-1 mt-4 text-sm font-semibold text-gray-800">Son 90 gün</h3>
+          <Table head={['Süre doldu', 'Yemek', 'Yemekhane', 'Durum', '']} empty="Teslim alınmayan rezervasyon yok.">
+            {data.no_shows.map((r) => (
+              <tr key={r.reservation_id}>
+                <Td className="whitespace-nowrap">{formatDateTime(r.expires_at)}</Td>
+                <Td>{r.listing_name}</Td>
+                <Td>{r.cafeteria_name}</Td>
+                <Td>{r.excused ? `Mazeretli (${r.excuse_note})` : 'No-show'}</Td>
+                <Td>
+                  {!r.excused && (
+                    <div className="flex flex-wrap gap-2">
+                      {noteInput(r.reservation_id, 'Düzeltme gerekçesi')}
+                      <Btn variant="secondary" disabled={busy || noteFor(r.reservation_id).length < 3} onClick={() => run(() => excuseNoShow(r.reservation_id, noteFor(r.reservation_id)), 'Kayıt mazeretli sayıldı.').then((d) => d && setData(d))}>
+                        Mazeretli say
+                      </Btn>
+                    </div>
+                  )}
+                </Td>
+              </tr>
+            ))}
+          </Table>
+        </>
       )}
     </div>
   )
@@ -147,7 +238,7 @@ function StaffSection({ cafeterias, onHistory }) {
   )
 }
 
-function StudentSection({ onHistory }) {
+function StudentSection({ onHistory, onNoShows }) {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState(null)
   const search = useCallback((term) => listUsers({ role: 'student', q: term || undefined }).then(setRows), [])
@@ -175,6 +266,7 @@ function StudentSection({ onHistory }) {
               <Td>
                 <div className="flex flex-wrap gap-2">
                   <Btn variant="secondary" onClick={() => onHistory(u)}>Geçmiş</Btn>
+                  <Btn variant="secondary" onClick={() => onNoShows(u)}>No-show</Btn>
                   <SuspendControls user={u} onChanged={() => search(q.trim())} />
                 </div>
               </Td>
@@ -190,13 +282,15 @@ function StudentSection({ onHistory }) {
 export default function UsersTab() {
   const [cafeterias, setCafeterias] = useState([])
   const [history, setHistory] = useState(null)
+  const [noShows, setNoShows] = useState(null)
   useEffect(() => {
     listCafeterias().then(setCafeterias)
   }, [])
   return (
     <>
       <StaffSection cafeterias={cafeterias} onHistory={setHistory} />
-      <StudentSection onHistory={setHistory} />
+      <StudentSection onHistory={(u) => { setNoShows(null); setHistory(u) }} onNoShows={(u) => { setHistory(null); setNoShows(u) }} />
+      {noShows && <NoShowPanel key={noShows.id} user={noShows} onClose={() => setNoShows(null)} />}
       {history && <History key={history.id} user={history} onClose={() => setHistory(null)} />}
     </>
   )

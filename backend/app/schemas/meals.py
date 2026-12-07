@@ -180,6 +180,7 @@ class MyReservationsOut(BaseModel):
     history: list[ReservationOut]
     today_used: int
     daily_limit: int
+    no_show: "NoShowStatusOut | None" = None
 
 
 # ------------------------------------------------------------------ QR ve teslimat (S3)
@@ -212,3 +213,31 @@ class DeliveryHistoryItem(BaseModel):
     delivery_id: uuid.UUID
     delivered_at: datetime
     delivered_by: str | None
+
+
+# ------------------------------------------------------------------ no-show (S5)
+
+
+class RestrictionOut(ORM):
+    id: uuid.UUID
+    reason: str
+    starts_at: datetime
+    ends_at: datetime
+    no_show_count: int | None
+    lifted_at: datetime | None = None
+    lift_note: str | None = None
+
+
+class NoShowStatusOut(BaseModel):
+    """Öğrenci ana sayfasındaki uyarı için: sayaç, eşik ve (varsa) aktif kısıtlama."""
+
+    window_days: int
+    threshold: int
+    restriction_days: int
+    count: int
+    counted_at: list[datetime]
+    next_drop_at: datetime | None
+    restriction: RestrictionOut | None
+
+
+MyReservationsOut.model_rebuild()

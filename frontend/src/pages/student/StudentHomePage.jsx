@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { cancelReservation, createReservation, getListings, getMyReservations } from '../../api/meals'
 import AppShell from '../../components/AppShell'
 import Badge from '../../components/Badge'
+import NoShowNotice from '../../components/NoShowNotice'
 import ReservationQr from '../../components/ReservationQr'
 import Spinner from '../../components/Spinner'
 import { Alert } from '../../components/ui'
@@ -247,7 +248,10 @@ export default function StudentHomePage() {
   }
 
   const limitReached = mine.today_used >= mine.daily_limit
-  const disabledReason = mine.active
+  const restricted = Boolean(mine.no_show?.restriction)
+  const disabledReason = restricted
+    ? 'Rezervasyon kısıtlaması'
+    : mine.active
     ? 'Aktif rezervasyonunuz var'
     : limitReached
       ? 'Günlük hakkınız doldu'
@@ -258,6 +262,7 @@ export default function StudentHomePage() {
       <Alert>{error}</Alert>
       <Alert kind="success">{notice}</Alert>
       {outcome && <Alert kind={outcome.kind}>{outcome.text}</Alert>}
+      <NoShowNotice status={mine.no_show} serverTime={mine.server_time} fetchedAt={fetchedAt} />
 
       {mine.active && (
         <ActiveReservation
