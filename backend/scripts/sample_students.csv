@@ -1,0 +1,21 @@
+student_no,full_name,email,is_active
+9990000001,Ayşe Örnek,ornek.ogrenci01@ogr.deu.edu.tr,true
+9990000002,Mehmet Deneme,ornek.ogrenci02@ogr.deu.edu.tr,true
+9990000003,Zeynep Test,ornek.ogrenci03@ogr.deu.edu.tr,true
+9990000004,Can Örnekoğlu,ornek.ogrenci04@ogr.deu.edu.tr,true
+9990000005,Elif Deneme,ornek.ogrenci05@ogr.deu.edu.tr,true
+9990000006,Burak Test,ornek.ogrenci06@ogr.deu.edu.tr,true
+9990000007,Selin Örnek,ornek.ogrenci07@ogr.deu.edu.tr,true
+9990000008,Emre Deneme,ornek.ogrenci08@ogr.deu.edu.tr,true
+9990000009,Deniz Test,ornek.ogrenci09@ogr.deu.edu.tr,true
+9990000010,Ece Örnek,ornek.ogrenci10@ogr.deu.edu.tr,true
+9990000011,Kerem Deneme,ornek.ogrenci11@ogr.deu.edu.tr,true
+9990000012,Naz Test,ornek.ogrenci12@ogr.deu.edu.tr,true
+9990000013,Ozan Örnek,ornek.ogrenci13@ogr.deu.edu.tr,true
+9990000014,İrem Deneme,ornek.ogrenci14@ogr.deu.edu.tr,true
+9990000015,Umut Test,ornek.ogrenci15@ogr.deu.edu.tr,true
+9990000016,Gizem Örnek,ornek.ogrenci16@ogr.deu.edu.tr,true
+9990000017,Barış Deneme,ornek.ogrenci17@ogr.deu.edu.tr,true
+9990000018,Ceren Test,ornek.ogrenci18@ogr.deu.edu.tr,true
+9990000019,Tolga Örnek,ornek.ogrenci19@ogr.deu.edu.tr,true
+9990000020,Pınar Deneme,ornek.ogrenci20@ogr.deu.edu.tr,false

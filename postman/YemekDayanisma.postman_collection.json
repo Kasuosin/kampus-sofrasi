@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Yemek Dayanışma API",
-    "description": "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – API testleri. Her sprintte yeni klasörler eklenir. Ortam: postman/local.postman_environment.json",
+    "description": "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – API testleri.\n\nOrtam: postman/local.postman_environment.json. `adminPassword` değerini dosyaya YAZMAYIN; Postman'da yerel olarak girin veya Newman ile `--env-var adminPassword=...` verin.\n\nNot: Öğrenci kaydının tam akışı (e-postadaki kodla doğrulama) Postman'da otomatik test edilemez; pytest'te test edilir (backend/tests/test_registration.py).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -10,7 +10,19 @@
       "item": [
         {
           "name": "API health",
-          "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -26,7 +38,20 @@
         },
         {
           "name": "Database health",
-          "request": { "method": "GET", "url": "{{baseUrl}}/health/db" },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health/db",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health",
+                "db"
+              ]
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -37,6 +62,516 @@
                   "const body = pm.response.json();",
                   "pm.test('PostgreSQL 16', () => pm.expect(body.server_version).to.match(/^16/));",
                   "pm.test('Zaman dilimi UTC', () => pm.expect(body.timezone).to.eql('UTC'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Auth: hata senaryoları (anonim)",
+      "item": [
+        {
+          "name": "Kayıt – listede olmayan numara (genel yanıt)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_no\": \"1234567890\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 döner', () => pm.response.to.have.status(202));",
+                  "pm.test('Numaranın listede olup olmadığı belli edilmez', () => pm.expect(pm.response.json().message).to.include('Öğrenci numaranız üniversite listesinde kayıtlıysa'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kayıt – geçersiz numara biçimi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_no\": \"12ab\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 döner', () => pm.response.to.have.status(422));",
+                  "pm.test('code = validation_error', () => pm.expect(pm.response.json().code).to.eql('validation_error'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doğrulama – yanlış kod",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_no\": \"1234567890\",\n  \"code\": \"000000\",\n  \"password\": \"Postman-Deneme-2026\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 döner', () => pm.response.to.have.status(400));",
+                  "pm.test('code = invalid_code', () => pm.expect(pm.response.json().code).to.eql('invalid_code'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doğrulama – kısa parola (parola yanıta yansımaz)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_no\": \"1234567890\",\n  \"code\": \"000000\",\n  \"password\": \"kisa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 döner', () => pm.response.to.have.status(422));",
+                  "pm.test('Parola yanıtta yok', () => pm.expect(pm.response.text()).to.not.include('kisa\"'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Giriş – bilinmeyen kullanıcı",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"postman-yok@example.edu.tr\",\n  \"password\": \"Yanlis-Parola-1\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 döner', () => pm.response.to.have.status(401));",
+                  "pm.test('code = invalid_credentials', () => pm.expect(pm.response.json().code).to.eql('invalid_credentials'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "/auth/me – token yok",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 döner', () => pm.response.to.have.status(401));",
+                  "pm.test('code = not_authenticated', () => pm.expect(pm.response.json().code).to.eql('not_authenticated'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh – cookie yok",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 döner', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSV içe aktarma – token yok",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/registry/import",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "registry",
+                "import"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 döner', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Auth: yönetici oturumu",
+      "item": [
+        {
+          "name": "Yönetici girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('rol admin', () => pm.expect(b.user.role).to.eql('admin'));",
+                  "pm.test('refresh token gövdede yok', () => pm.expect(b).to.not.have.property('refresh_token'));",
+                  "pm.test('refresh cookie httpOnly', () => pm.expect(pm.response.headers.get('Set-Cookie') || '').to.match(/HttpOnly/i));",
+                  "pm.environment.set('accessToken', b.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "/auth/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.test('öğrenci numarası yok (yönetici)', () => pm.expect(pm.response.json().student_no).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSV içe aktarma – deneme modu (örnek SAHTE veri)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/registry/import?dry_run=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "registry",
+                "import"
+              ],
+              "query": [
+                {
+                  "key": "dry_run",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "backend/scripts/sample_students.csv"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('deneme modu', () => pm.expect(b.dry_run).to.eql(true));",
+                  "pm.test('20 satır, hata yok', () => { pm.expect(b.total_rows).to.eql(20); pm.expect(b.error_count).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh (cookie ile, rotation)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 döner', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('accessToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Çıkış",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 döner', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Çıkış sonrası refresh reddedilir",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 döner', () => pm.response.to.have.status(401));"
                 ]
               }
             }

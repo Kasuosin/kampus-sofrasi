@@ -1,8 +1,21 @@
-"""SQLAlchemy modelleri. Alembic'in görmesi için her yeni model burada içe aktarılmalıdır.
+"""SQLAlchemy modelleri. Alembic'in görmesi için her yeni model burada içe aktarılmalıdır."""
 
-Modeller S1 sprintinde (docs/PROJECT_DOCUMENTATION.md §16) eklenecek.
-"""
-
+from app.models.audit_log import AuditLog
+from app.models.auth_tokens import EmailVerification, RefreshToken
 from app.models.base import Base
+from app.models.enums import RevokeReason, UserRole, UserStatus, VerificationPurpose
+from app.models.student_registry import StudentRegistry
+from app.models.user import User
 
-__all__ = ["Base"]
+__all__ = [
+    "AuditLog",
+    "Base",
+    "EmailVerification",
+    "RefreshToken",
+    "RevokeReason",
+    "StudentRegistry",
+    "User",
+    "UserRole",
+    "UserStatus",
+    "VerificationPurpose",
+]

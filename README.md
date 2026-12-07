@@ -34,6 +34,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 alembic upgrade head
+python -m scripts.seed                       # SAHTE örnek veri: 1 yönetici, 1 görevli, 20 öğrenci
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 # 4) Frontend (yeni terminal)
@@ -44,19 +45,35 @@ npm run dev                                  # http://localhost:5173
 
 > **Windows notu:** Veritabanı adresinde `localhost` yerine `127.0.0.1` kullanın. `localhost` önce IPv6 (`::1`) adresine çözülür. Docker ise yalnızca IPv4'te dinler, bu yüzden bağlantı zaman aşımına kadar bekler.
 
+## Geliştirmede Giriş Yapma
+
+| Kullanıcı | Giriş | Parola |
+|---|---|---|
+| Yönetici | `admin@example.edu.tr` | `backend/.env` → `SEED_ADMIN_PASSWORD` (boşsa seed betiği rastgele üretip bir kez yazdırır) |
+| Görevli | `gorevli@example.edu.tr` | `backend/.env` → `SEED_STAFF_PASSWORD` |
+| Öğrenci | Önce http://localhost:5173/kayit üzerinden kayıt olun (ör. `9990000001`) | Doğrulama kodu **backend konsoluna** yazılır (`EMAIL_BACKEND=console`) |
+
+Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır ve **tamamen sahtedir**. `9990000020` pasif öğrencidir; kayıt olamaz.
+
 ## Doğrulama
 
 | Komut | Beklenen |
 |---|---|
 | `curl http://127.0.0.1:8000/api/v1/health` | `{"status":"ok"}` |
 | `curl http://127.0.0.1:8000/api/v1/health/db` | PostgreSQL sürümü ve `UTC` |
-| `cd backend && pytest` | Tüm testler geçer |
-| `cd backend && ruff check app tests alembic` | Temiz |
+| `cd backend && pytest` | Tüm testler geçer (ayrı `<db>_test` veritabanı otomatik oluşturulur) |
+| `cd backend && alembic check` | `No new upgrade operations detected.` |
+| `cd backend && ruff check app tests alembic scripts` | Temiz |
 | `cd frontend && npm run lint && npm run build` | Temiz / başarılı |
-| http://localhost:5173 | Backend ve PostgreSQL "Çalışıyor" |
+| http://localhost:5173/durum | Backend ve PostgreSQL "Çalışıyor" |
 | http://127.0.0.1:8000/docs | API dokümantasyonu (yalnızca `DEBUG=true`) |
 
-**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın.
+**Postman:** `postman/` klasöründeki koleksiyonu ve `local` ortam dosyasını içe aktarın. `adminPassword` değerini **dosyaya yazmayın**, Postman'da yerel olarak girin. Komut satırından:
+
+```bash
+npx newman run postman/YemekDayanisma.postman_collection.json \
+  -e postman/local.postman_environment.json --env-var adminPassword=<parola> --working-dir .
+```
 
 ## Proje Yapısı
 

@@ -1,0 +1,111 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Cookie, Request, Response, status
+
+from app.core.config import get_settings
+from app.deps import CurrentUser, DbSession, Mailer, client_ip
+from app.models import User
+from app.schemas.auth import (
+    LoginRequest,
+    MessageResponse,
+    RegisterRequest,
+    TokenResponse,
+    UserOut,
+    VerifyEmailRequest,
+)
+from app.services import auth as auth_service
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+REFRESH_COOKIE_PATH = "/api/v1/auth"
+
+REGISTER_MESSAGE = (
+    "Öğrenci numaranız üniversite listesinde kayıtlıysa, üniversite e-posta adresinize bir "
+    "doğrulama kodu gönderildi. E-posta birkaç dakika içinde gelmezse numaranızı kontrol edip "
+    "tekrar deneyin veya yönetimle iletişime geçin."
+)
+
+
+def user_out(user: User) -> UserOut:
+    return UserOut(
+        id=user.id,
+        role=user.role,
+        display_name=user.display_name,
+        email=user.contact_email,
+        student_no=user.student_record.student_no if user.student_record else None,
+    )
+
+
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    s = get_settings()
+    response.set_cookie(
+        key=s.refresh_cookie_name,
+        value=token,
+        max_age=s.refresh_token_days * 24 * 3600,
+        httponly=True,  # JavaScript okuyamaz (XSS'e karşı)
+        secure=s.cookie_secure,
+        samesite="strict",  # başka sitelerden gönderilmez (CSRF'e karşı)
+        path=REFRESH_COOKIE_PATH,
+    )
+
+
+def _token_response(response: Response, tokens: auth_service.IssuedTokens) -> TokenResponse:
+    _set_refresh_cookie(response, tokens.refresh_token)
+    response.headers["Cache-Control"] = "no-store"
+    return TokenResponse(
+        access_token=tokens.access_token,
+        expires_in=tokens.expires_in,
+        user=user_out(tokens.user),
+    )
+
+
+RefreshCookie = Annotated[str | None, Cookie(alias=get_settings().refresh_cookie_name)]
+
+
+@router.post("/register", status_code=status.HTTP_202_ACCEPTED, response_model=MessageResponse)
+def register(body: RegisterRequest, request: Request, db: DbSession, mailer: Mailer):
+    """1. adım: Öğrenci numarası listede ise üniversite e-postasına kod gönderilir.
+
+    Yanıt, numaranın listede olup olmamasından bağımsız olarak HER ZAMAN aynıdır.
+    """
+    auth_service.request_registration(db, mailer, body.student_no, client_ip(request))
+    return MessageResponse(message=REGISTER_MESSAGE)
+
+
+@router.post("/verify-email", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
+def verify_email(body: VerifyEmailRequest, request: Request, db: DbSession):
+    """2. adım: Kod doğrulanır, parola belirlenir ve hesap etkinleştirilir."""
+    auth_service.complete_registration(
+        db, body.student_no, body.code, body.password, client_ip(request)
+    )
+    return MessageResponse(message="Hesabınız etkinleştirildi. Giriş yapabilirsiniz.")
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(body: LoginRequest, request: Request, response: Response, db: DbSession):
+    tokens = auth_service.login(db, body.username, body.password, client_ip(request))
+    return _token_response(response, tokens)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh(request: Request, response: Response, db: DbSession, token: RefreshCookie = None):
+    """httpOnly cookie'deki refresh token ile yeni access token alınır (token döndürülür)."""
+    tokens = auth_service.refresh_session(db, token, client_ip(request))
+    return _token_response(response, tokens)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response, db: DbSession, token: RefreshCookie = None):
+    auth_service.logout(db, token)
+    response.delete_cookie(
+        get_settings().refresh_cookie_name,
+        path=REFRESH_COOKIE_PATH,
+        secure=get_settings().cookie_secure,
+        httponly=True,
+        samesite="strict",
+    )
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: CurrentUser):
+    return user_out(user)

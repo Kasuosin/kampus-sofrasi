@@ -8,7 +8,7 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 
 | Doküman bilgisi | |
 |---|---|
-| Sürüm | **v2.0** (S0 sprinti sonu) |
+| Sürüm | **v2.1** (S1 sprinti sonu) |
 | Durum | Taslak – ekip onayına açık |
 | Son güncelleme | 07.12.2026 |
 | Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
@@ -388,11 +388,20 @@ Değerlendirilebilecek yöntemler:
 > **Güncelleme (v2.0): Seçilen yöntem, 2 ve 3 numaralı yöntemlerin birlikte kullanılmasıdır.**
 >
 > 1. Yönetici, üniversitenin sağladığı öğrenci listesini **CSV** olarak içe aktarır (`student_registry` tablosu).
-> 2. Öğrenci **öğrenci numarası** ve parolasıyla kayıt olur. Numara listede yoksa veya pasifse kayıt reddedilir.
-> 3. Sistem, listede o numaraya kayıtlı **üniversite e-posta adresine** 6 haneli bir doğrulama kodu gönderir. E-posta adresini öğrenci girmez, listeden alınır. Böylece başkasının numarasıyla kayıt olunamaz.
-> 4. Kod doğrulanana kadar hesap `PENDING_VERIFICATION` durumundadır ve **giriş yapamaz**.
+> 2. Öğrenci **yalnızca öğrenci numarasını** girer. Numara listede ve aktifse, sistem listede o numaraya kayıtlı **üniversite e-posta adresine** 6 haneli bir doğrulama kodu gönderir. E-posta adresini öğrenci girmez, listeden alınır.
+> 3. Öğrenci kodu girer ve **parolasını bu adımda belirler**. Kod doğruysa hesap `ACTIVE` olarak oluşturulur.
+> 4. Kod doğrulanmadan **hesap oluşturulmaz**, dolayısıyla giriş yapılamaz.
 >
-> Kod kuralları: 10 dakika geçerli, en fazla 5 deneme, veritabanında yalnızca özeti (hash) saklanır.
+> **Neden parola 2. adımda? (S1 tasarım kararı):** Parola kayıt isteğinde alınsaydı, bir saldırgan başkasının öğrenci numarasıyla kayıt olup kendi parolasını belirleyebilirdi. Gerçek öğrenci daha sonra e-postasındaki kodu girdiğinde hesap saldırganın parolasıyla aktifleşmiş olurdu. Parolanın kodla birlikte belirlenmesi, hesabı **yalnızca üniversite e-postasına erişimi olan kişinin** oluşturabilmesini sağlar.
+>
+> **Numara taramasının engellenmesi:** Kayıt isteğine verilen yanıt, numaranın listede olup olmamasından bağımsız olarak **her zaman aynıdır** ("Numaranız listede kayıtlıysa e-postanıza kod gönderildi"). Böylece sistem, bir numaranın DEÜ öğrencisine ait olup olmadığını öğrenmek için kullanılamaz. Hesabı zaten olan öğrenciye kod yerine "hesabınız zaten mevcut" bilgilendirme e-postası gider.
+>
+> **Kod kuralları:**
+> - 6 hane, kriptografik rastgele, **10 dakika** geçerli.
+> - En fazla **5 hatalı deneme**; sonra kod geçersizleşir.
+> - Yeni kod istenince önceki kodlar geçersiz olur.
+> - Kod isteme sınırı: **60 saniyede 1**, **saatte en fazla 5**.
+> - Kod veritabanında **HMAC-SHA256** özeti olarak saklanır. 6 haneli bir kodun düz SHA-256 özeti, veritabanı sızarsa saniyeler içinde kırılabilir; HMAC'te gizli anahtar bilinmeden bu mümkün değildir.
 >
 > **Geliştirme dönemi:** Gerçek öğrenci verisi kullanılmaz. Sahte verilerden oluşan `backend/scripts/sample_students.csv` kullanılır. E-posta kodları sunucu konsoluna yazdırılır (`EMAIL_BACKEND=console`).
 >
@@ -506,7 +515,7 @@ Varsayılan indirim oranı %60'tır.
 
 > 📄 *v1.0 PDF bu cümlenin ortasında sona ermektedir. Aşağıdaki maddeler v2.0'da eklenmiştir.*
 
-- *(v2.0)* Görevli, ilan aktifken kalan porsiyon sayısını **yalnızca artırabilir** (ör. ek porsiyon çıktıysa) veya ilanı erken kapatabilir. Azaltma işlemi, rezerve edilmiş porsiyonları etkileyemez.
+- *(v2.0)* ⏳ **GEÇİCİ KARAR – kesin gereksinim değildir:** Görevli, ilan aktifken kalan porsiyon sayısını **yalnızca artırabilir** (ör. ek porsiyon çıktıysa) veya ilanı erken kapatabilir. Azaltma işlemi, rezerve edilmiş porsiyonları etkileyemez. *Bu madde, PDF'te yarım kalan "Görevli stok miktarını gün…" cümlesinin yorumudur. Asıl gereksinim netleşene kadar geçici olarak uygulanır (ekip kararı, 07.12.2026).*
 - *(v2.0)* İlan kapatılırsa veya son teslim saati geçerse yeni rezervasyon alınmaz. Mevcut `RESERVED` kayıtlar kendi 15 dakikalık süreleri boyunca geçerliliğini korur.
 - *(v2.0)* Görevlinin ilanı iptal etmesi gibi öğrenciden kaynaklanmayan iptaller **no-show sayılmaz** ve **günlük limitten düşülmez**.
 - *(v2.0)* Tüm porsiyon değişiklikleri işlem kaydına (`audit_logs`) yazılır.
@@ -616,7 +625,7 @@ sequenceDiagram
 5. QR süresi dolarsa talep `EXPIRED` olur ve birim **havuza geri döner** (`AVAILABLE`).
 6. Bir öğrenci günde en fazla **1** askıda öğün kullanabilir.
 
-> **Not:** Askıda öğün talebinin süresinin dolması, indirimli rezervasyondaki **no-show sayacını artırmaz**. Bu durum ayrıca kaydedilir ve yöneticiye raporlanır. Sık tekrarlanırsa yönetici başvuruyu yeniden değerlendirebilir.
+> **Not (onaylandı, 07.12.2026):** Askıda öğün QR'ı 15 dakika geçerlidir. Süresi dolan ve kullanılmayan öğün havuza geri döner. Bu durum indirimli rezervasyondaki **no-show sayacını artırmaz**. Bu durum ayrıca kaydedilir ve yöneticiye raporlanır. Sık tekrarlanırsa yönetici başvuruyu yeniden değerlendirebilir.
 
 ---
 
@@ -636,7 +645,7 @@ sequenceDiagram
 
 Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici panelinden **uygulama yeniden başlatılmadan** değiştirilebilir. Her değişiklik işlem kaydına yazılır.
 
-**Günlük limitin sayımı:** Öğrencinin o gün (Europe/Istanbul takvim günü) oluşturduğu rezervasyonlar sayılır. Öğrencinin kendi iptalleri de sayılır, böylece "rezerve et, iptal et" döngüsüyle limit aşılamaz. Görevli veya yöneticiden kaynaklanan iptaller sayılmaz.
+**Günlük limitin sayımı (onaylandı, 07.12.2026):** Öğrencinin o gün (Europe/Istanbul takvim günü) oluşturduğu rezervasyonlar sayılır. Öğrencinin **kendi isteğiyle** yaptığı iptaller de sayılır, böylece "rezerve et, iptal et" döngüsüyle limit aşılamaz. Görevli veya yöneticiden kaynaklanan iptaller (`cancel_reason` = `STAFF`, `ADMIN`, `LISTING_CLOSED`) **sayılmaz**.
 
 ### 10.2. No-Show ve Düzeltme
 
@@ -650,10 +659,14 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | Alan | Önlem |
 |---|---|
 | Parolalar | Argon2 ile özetlenir. Düz metin hiçbir yerde saklanmaz veya loglanmaz |
-| Oturum | Kısa ömürlü JWT access token (15 dk, bellekte). Refresh token (7 gün) **httpOnly, Secure, SameSite** cookie'de tutulur, veritabanında özeti saklanır ve iptal edilebilir |
+| Oturum | Kısa ömürlü JWT access token (15 dk, HS256). Frontend'de **yalnızca bellekte** tutulur, `localStorage`'a yazılmaz. Refresh token (7 gün) **httpOnly, Secure, SameSite=Strict** cookie'de, yalnızca `/api/v1/auth` yolunda tutulur. Veritabanında SHA-256 özeti saklanır |
+| Refresh token rotation | Her yenilemede token değişir. **İptal edilmiş bir token tekrar kullanılırsa** (çalınma belirtisi) kullanıcının **tüm oturumları kapatılır**. İstisna: aynı anda açılan iki sekmenin yarışında, 30 saniye içinde döndürülmüş token tekrar gelirse yeni token verilmez ama oturumlar da kapatılmaz |
+| Yetki kaynağı | Rol, token'daki bilgiden değil, **her istekte veritabanından** okunur. Askıya alınan, devre dışı bırakılan veya öğrenci kaydı pasifleşen kullanıcı, token süresini beklemeden erişimini kaybeder |
+| Hesap varlığının gizlenmesi | Kayıt isteği her durumda aynı yanıtı verir. Giriş hatasında "kullanıcı yok" ile "parola yanlış" ayırt edilemez; kullanıcı bulunmadığında da parola özeti hesaplanır (zamanlama farkı gizlenir). Hesap durumu (askıda vb.) ancak doğru parola girildiğinde açıklanır |
 | Yetkilendirme | Her uç noktada rol kontrolü. Görevli yalnızca atandığı yemekhane, öğrenci yalnızca kendi kayıtları (IDOR koruması) |
 | Girdi doğrulama | Tüm istekler Pydantic şemalarıyla doğrulanır. SQL, ORM ve parametreli sorgularla çalıştırılır |
-| Kaba kuvvet (brute force) | Doğrulama kodunda 5 deneme sınırı. Girişte deneme sınırı (S1) |
+| Kaba kuvvet (brute force) | Doğrulama kodunda 5 deneme sınırı. Girişte **hesap başına 5 hatalı denemede 15 dk kilit**. Kod gönderiminde 60 sn bekleme ve saatlik 5 sınırı. ⚠️ **IP bazlı hız sınırı henüz yok** (bkz. §23.4 bilinen sorunlar) |
+| Parola politikası | En az 10, en fazla 128 karakter (uzun parola cümlesi desteklenir; üst sınır, argon2'ye aşırı uzun girdiyle yük bindirilmesini önler). Öğrenci numarasını içeremez. Argon2id ile özetlenir |
 | CORS | Yalnızca tanımlı frontend adresleri |
 | Gizli bilgiler | `.env` dosyalarında tutulur ve **Git'e eklenmez**. Depoda yalnızca `.env.example` bulunur |
 | Veritabanı | Docker portu yalnızca `127.0.0.1`'e açık |
@@ -667,7 +680,8 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 - **Erişim kısıtı:** Öğrenci numarası başka kullanıcılara gösterilmez. Askıda Öğün hak sahipliği yalnızca yöneticiye görünür. İstatistikler anonim ve toplam düzeyindedir.
 - **Geliştirme verisi:** Gerçek öğrenci verisi geliştirme ortamına **alınmaz**. Örnek veri sahtedir.
 - **Aydınlatma metni:** Kayıt ekranında KVKK aydınlatma metni gösterilecektir. Metin, üniversitenin hukuk birimince onaylanmalıdır.
-- **Saklama süresi:** Askıda Öğün başvuru gerekçeleri, karar verildikten sonra belirli bir süre sonunda anonimleştirilecektir. Süre üniversiteyle kararlaştırılacaktır. ⚠️ **VARSAYIM:** 1 akademik yıl.
+- **Saklama süresi:** Askıda Öğün başvuru gerekçeleri, karar verildikten sonra belirli bir süre sonunda anonimleştirilecektir. Süre üniversiteyle kararlaştırılacaktır. ⚠️ **GEÇİCİ VARSAYIM (ekip kararı, 07.12.2026):** 1 akademik yıl.
+- **Başvuru gerekçelerine erişim:** Yalnızca **yönetici** rolündeki yetkili kullanıcılar erişebilir. Görevli ve öğrenci (başvuru sahibi dışında) erişemez. Gerekçe alanı isteğe bağlıdır. Belge, gelir bilgisi veya sağlık bilgisi gibi **gereksiz kişisel veri istenmez ve saklanmaz**.
 
 ---
 
@@ -846,7 +860,7 @@ PostgreSQL 16 ve SQLAlchemy 2 (senkron) kullanılır. Ortak kurallar:
 - Birincil anahtarlar UUID'dir (`gen_random_uuid()`). Sıralı kimlik tahmin edilerek başka kayıtlara erişilmesi zorlaşır.
 - Para alanları `NUMERIC(10,2)`, zaman alanları `TIMESTAMPTZ` (UTC) türündedir.
 - Kısıt adları sabit bir isimlendirme kuralıyla üretilir (`app/models/base.py`).
-- Durum alanları PostgreSQL `ENUM` (SQLAlchemy `Enum`) olarak tanımlanır.
+- Durum alanları **VARCHAR + CHECK kısıtı** olarak tanımlanır (SQLAlchemy `Enum(native_enum=False)`). *(S1'de değiştirildi: PostgreSQL yerel `ENUM` tipine yeni değer eklemek `ALTER TYPE` gerektirir ve geri alınması zordur. CHECK kısıtı aynı veri bütünlüğünü sağlar ve normal migration ile değiştirilebilir.)*
 
 ### 15.1. ER Diyagramı
 
@@ -876,14 +890,16 @@ erDiagram
 
 ### 15.2. Tablolar
 
+✅ = veritabanında oluşturuldu (migration'ı yazıldı ve test edildi). İşaretsiz tablolar ilgili sprintte oluşturulacak.
+
 **Kimlik ve erişim**
 
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
-| `student_registry` | id, student_no, full_name, university_email, is_active, imported_at, updated_at | `student_no` UNIQUE, `university_email` UNIQUE. CSV'den beslenir |
-| `users` | id, role (`student`/`staff`/`admin`/`sponsor`*), email, password_hash, full_name, registry_id → student_registry, status (`PENDING_VERIFICATION`/`ACTIVE`/`SUSPENDED`/`DISABLED`), email_verified_at, last_login_at, created_at, updated_at | `email` UNIQUE, `registry_id` UNIQUE (NULL olabilir). CHECK: role='student' ⇔ registry_id dolu. *`sponsor` ilk sürümde kullanılmaz |
-| `email_verifications` | id, user_id → users, code_hash, expires_at, attempts, used_at, created_at | Kod düz metin saklanmaz |
-| `refresh_tokens` | id, user_id → users, token_hash, expires_at, revoked_at, created_at | `token_hash` UNIQUE |
+| `student_registry` ✅ | id, student_no, full_name, university_email, is_active, imported_at, updated_at | `student_no` UNIQUE, `university_email` UNIQUE. CSV'den beslenir |
+| `users` ✅ | id, role (`student`/`staff`/`admin`/`sponsor`*), status (`ACTIVE`/`SUSPENDED`/`DISABLED`), email, full_name, registry_id → student_registry, password_hash, email_verified_at, failed_login_attempts, locked_until, last_login_at, created_at, updated_at | `email` UNIQUE, `registry_id` UNIQUE. CHECK `identity_by_role`: öğrencide registry_id dolu, email ve full_name **boş** (ad ve e-posta yalnızca `student_registry`'de tutulur, kişisel veri tekrarlanmaz); diğer rollerde tersi. Öğrenci satırı **yalnızca e-posta doğrulandıktan sonra** oluşturulur. *`sponsor` ilk sürümde kullanılmaz |
+| `email_verifications` ✅ | id, registry_id → student_registry, purpose (`REGISTER`/`PASSWORD_RESET`), code_hash (HMAC), expires_at, attempts, consumed_at, created_at | Hesap henüz olmadığı için öğrenci listesi satırına bağlıdır. INDEX (registry_id, created_at) |
+| `refresh_tokens` ✅ | id, user_id → users, token_hash, expires_at, revoked_at, revoked_reason (`ROTATED`/`LOGOUT`/`REUSE_DETECTED`), created_at | `token_hash` UNIQUE. INDEX (user_id) |
 
 **Yemekhane ve dinamik rezervasyon**
 
@@ -915,7 +931,7 @@ erDiagram
 | Tablo | Alanlar | Kısıtlar / notlar |
 |---|---|---|
 | `user_restrictions` | id, user_id → users, reason (`NO_SHOW_LIMIT`/`MANUAL`), starts_at, ends_at, created_by → users (NULL = sistem), lifted_by, lifted_at, lift_note | CHECK ends_at > starts_at |
-| `audit_logs` | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
+| `audit_logs` ✅ | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
 | `system_settings` | key (PK), value (JSONB), updated_by → users, updated_at | Varsayılanlar migration ile eklenir (bkz. §10.1) |
 
 ### 15.3. Migration Stratejisi
@@ -930,15 +946,18 @@ erDiagram
 
 Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bearer <access_token>` başlığıyla yapılır.
 
+**Hata yanıtı biçimi (S1):** Tüm hatalar `{"detail": "<Türkçe mesaj>", "code": "<makine kodu>"}` biçimindedir. Doğrulama hatalarında ek olarak `fields: [{"field", "error"}]` döner; gönderilen değer (ör. parola) yanıta **yansıtılmaz**. Örnek kodlar: `invalid_credentials`, `account_locked`, `invalid_code`, `too_many_attempts`, `invalid_session`, `refresh_race`, `forbidden`, `student_inactive`, `validation_error`.
+
 | Grup | Uç nokta | Rol | Sprint |
 |---|---|---|---|
 | Sağlık | `GET /health`, `GET /health/db` | Herkes | S0 ✅ |
-| Kimlik | `POST /auth/register`, `POST /auth/verify-email`, `POST /auth/resend-code`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Herkes / giriş yapmış | S1 |
+| Kimlik | `POST /auth/register` (kodu yeniden göndermek için de kullanılır), `POST /auth/verify-email`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me` | Herkes / giriş yapmış | S1 ✅ |
+| Yönetici – öğrenci listesi | `POST /admin/registry/import?dry_run=&deactivate_missing=` (CSV, en fazla 5 MB, ya hep ya hiç) | Yönetici | S1 ✅ (yalnızca API; arayüz S4) |
 | İlanlar | `GET /listings` (aktif), `GET /listings/{id}` | Öğrenci | S2 |
 | Rezervasyon | `POST /reservations`, `GET /reservations/me`, `GET /reservations/{id}/qr`, `POST /reservations/{id}/cancel` | Öğrenci | S2–S3 |
 | Görevli | `POST /staff/listings`, `PATCH /staff/listings/{id}`, `GET /staff/today`, `POST /staff/qr/verify` | Görevli | S2–S3 |
 | Askıda Öğün | `POST /support-applications`, `GET /support-applications/me`, `POST /suspended-meals/claim`, `GET /suspended-meals/claims/{id}/qr` | Öğrenci | S4 |
-| Yönetici | `/admin/registry/import` (CSV), `/admin/users`, `/admin/cafeterias`, `/admin/staff-assignments`, `/admin/sponsors`, `/admin/donations`, `/admin/support-applications/{id}/decide`, `/admin/reservations/{id}/excuse`, `/admin/restrictions`, `/admin/settings`, `/admin/audit-logs` | Yönetici | S4–S5 |
+| Yönetici | `/admin/users`, `/admin/cafeterias`, `/admin/staff-assignments`, `/admin/sponsors`, `/admin/donations`, `/admin/support-applications/{id}/decide`, `/admin/reservations/{id}/excuse`, `/admin/restrictions`, `/admin/settings`, `/admin/audit-logs` | Yönetici | S4–S5 |
 | İstatistik | `GET /admin/stats?cafeteria_id=&period=day\|week\|month&from=&to=` | Yönetici | S5 |
 
 Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesinde (`/docs`, yalnızca geliştirmede) ve Postman koleksiyonunda tutulur.
@@ -1088,6 +1107,22 @@ Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesind
 
 **"Done" tanımı (tüm görevler için):** Kod incelenmiş ve `main`'e birleştirilmiş, ilgili pytest ve Postman testleri geçiyor, lint temiz, kabul kriterleri test sorumlusu tarafından doğrulanmış, gerekiyorsa doküman güncellenmiş.
 
+### 19.1. Sprint Durumu
+
+> Ekip henüz kesinleşmediği için kod incelemesi (pull request) adımı uygulanamamaktadır. Aşağıdaki "Tamamlandı" ifadesi, **testlerin ve kabul kriterlerinin doğrulandığı**, ancak bir ekip üyesi tarafından **kod incelemesinin henüz yapılmadığı** anlamına gelir.
+
+| Görev | Durum | Not |
+|---|---|---|
+| YDA-1 … YDA-6 (S0) | ✅ Tamamlandı | |
+| YDA-7 Jira içe aktarma | ⏳ Ekipte | CSV hazır; Jira'ya yükleme ekip tarafından yapılacak |
+| YDA-8 Modeller + migration | ✅ Tamamlandı | 2 migration (upgrade/downgrade test edildi), `alembic check` temiz |
+| YDA-9 CSV içe aktarma | ✅ Tamamlandı | Yalnızca API; yönetici arayüzü S4'te (YDA-33) |
+| YDA-10 Kayıt + e-posta kodu | ✅ Tamamlandı | Parola doğrulama adımında belirlenir (bkz. §6.3) |
+| YDA-11 Giriş, JWT, rol yetkisi | ✅ Tamamlandı | |
+| YDA-12 Sahte veri + seed | ✅ Tamamlandı | 20 sahte öğrenci, 1 yönetici, 1 görevli. Yemekhane tablosu S2'de geleceği için seed'de yemekhane **yok** |
+| YDA-13 Kayıt/giriş arayüzü | ✅ Tamamlandı | Build ve lint temiz, HTTP düzeyinde test edildi. **Tarayıcıda görsel olarak test edilmedi** (bkz. §23.4) |
+| YDA-14 Kimlik testleri | ✅ Tamamlandı | pytest 66/66, Postman 31/31 |
+
 ---
 
 ## 20. Zaman Çizelgesi
@@ -1215,6 +1250,36 @@ Platform **kâr amacı gütmez**. "Kazanç" öncelikle sosyal ve ekonomik faydad
 
 S0 sırasında bir sorun tespit edilip düzeltildi: Windows'ta `localhost` önce IPv6 (`::1`) adresine çözümleniyor, Docker ise yalnızca IPv4'te dinliyor. Bu nedenle veritabanı bağlantısı süresiz bekliyordu. Çözüm olarak bağlantı adresi `127.0.0.1` yapıldı ve `connect_timeout` eklendi.
 
+### 23.4. S1 Test Sonuçları ve Bilinen Sorunlar
+
+Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_dayanisma_test`) çalışır. Her test koşusunda bu veritabanı sıfırdan oluşturulur ve migration'lar **upgrade → downgrade → upgrade** sırasıyla çalıştırılır.
+
+| Test | Sonuç |
+|---|---|
+| pytest | **66/66 geçti** (yaklaşık 12 sn) |
+| – Kayıt ve e-posta doğrulama | 18 test: kod gönderimi, numara taramasına karşı aynı yanıt, pasif öğrenci, hız sınırları, yanlış/süresi dolmuş/tekrar kullanılmış kod, 5 deneme sınırı, başka öğrencinin kodu, parola kuralları, eşzamanlı doğrulamada tek hesap |
+| – Giriş | 12 test: öğrenci no/e-posta ile giriş, cookie özellikleri, aynı hata mesajı, 5 hatada kilit ve kilidin kalkması, askıya alınmış/pasif hesap, parolanın loglanmaması |
+| – Token | 11 test: süresi dolmuş/sahte/`alg=none` token, token'daki role güvenilmemesi, rotation, yeniden kullanımda tüm oturumların kapanması, iki sekme yarışı, çıkış |
+| – CSV içe aktarma ve rol yetkisi | 13 test: yalnızca yönetici, oluşturma/güncelleme/değişmeyen, `;` ayırıcı ve BOM, deneme modu, pasifleştirme, e-posta yer değiştirme, ya hep ya hiç, kodlama/boyut/boş dosya |
+| – Güvenlik yardımcıları (10) ve sağlık kontrolü (2) | 12 test |
+| `alembic check` | Modeller ile migration'lar birebir uyumlu |
+| Postman (Newman ile) | 16 istek, **31/31 kontrol geçti** |
+| ruff / oxlint / `npm run build` | Temiz / temiz / başarılı |
+| Uçtan uca (gerçek sunucu + Vite proxy) | Kayıt → konsoldaki kod → doğrulama → giriş → `/me` → refresh → çıkış zinciri çalışıyor. Refresh cookie `/api/v1/auth` yolunda ve `httpOnly` |
+| Sunucu logları | Parolanın loglara düşmediği doğrulandı |
+
+**Bilinen sorunlar ve sınırlamalar (S1 sonu):**
+
+| # | Konu | Etki | Plan |
+|---|---|---|---|
+| B1 | Frontend sayfaları **tarayıcıda görsel olarak test edilmedi**. Yalnızca derleme, lint ve HTTP düzeyinde (sayfaların ve API'nin proxy üzerinden yanıt vermesi) doğrulandı. Frontend için otomatik test aracı onaylı yığında yok | Görsel/etkileşim hataları gözden kaçmış olabilir | Ekip tarayıcıda elle kabul testi yapmalı (§12 Senaryo 1) |
+| B2 | **IP bazlı hız sınırı yok.** Hesap başına kilit ve kod gönderim sınırları var, ancak tek bir IP'den çok sayıda farklı hesaba deneme yapılması engellenmiyor | Dağıtık kaba kuvvet denemeleri | S6 güvenlik gözden geçirmesi; üretimde ters vekil sunucu (ör. Nginx `limit_req`) ile çözülebilir |
+| B3 | **Parola sıfırlama yok.** Parolasını unutan öğrenci kendi başına hesabını kurtaramaz | Destek yükü | Altyapı hazır (`VerificationPurpose.PASSWORD_RESET`). S2'ye eklenmesi önerilir, **onay gerekli** |
+| B4 | Hesap kilidi, saldırganın bir kullanıcıyı bilerek kilitlemesine (5 yanlış deneme) izin verir | Hedefli hizmet engelleme | Kilit süresi kısa (15 dk); B2 ile birlikte ele alınacak |
+| B5 | Yönetici ve görevli hesapları yalnızca seed betiğiyle oluşturulabiliyor | Arayüzden kullanıcı yönetimi yok | S4 (YDA-31, YDA-33) |
+| B6 | DEÜ öğrenci e-posta uzantısı `ogr.deu.edu.tr` varsayıldı | Yanlışsa gerçek listeyle içe aktarma reddedilir | Üniversiteyle teyit edilmeli; `.env` ile değiştirilebilir |
+| B7 | Starlette'in test istemcisi `httpx` kullanımı için kullanımdan kaldırma uyarısı veriyor | Yalnızca test uyarısı, işlevsel etkisi yok | Kütüphane güncellemesiyle takip edilecek |
+
 ---
 
 ## 24. MCP ve Skills Kullanımı
@@ -1226,12 +1291,12 @@ S0 sırasında bir sorun tespit edilip düzeltildi: Windows'ta `localhost` önce
 - **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
 - **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
 
-### 24.2. Kullanım Durumu (S0 sonu, 07.12.2026)
+### 24.2. Kullanım Durumu (S1 sonu, 07.12.2026)
 
 | Tür | Kullanılan | Açıklama |
 |---|---|---|
-| MCP sunucusu | **Kullanılmadı** | S0 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
-| Skill | **Kullanılmadı** | S0 boyunca hiçbir Skill çağrılmadı |
+| MCP sunucusu | **Kullanılmadı** | S0 ve S1 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| Skill | **Kullanılmadı** | S0 ve S1 boyunca hiçbir Skill çağrılmadı |
 
 Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
 
@@ -1319,8 +1384,11 @@ Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencileri
 | A13 | Suistimal kuralları | Başlık var, içerik yok | 1 aktif, günde 2, 30 günde 3 no-show → 7 gün, günde 1 askıda öğün. Yönetici değiştirebilir | Proje kararı |
 | A14 | No-show düzeltme | Yok | Yönetici mazeret kabul edebilir, kayıt silinmez | Proje kararı |
 | A15 | Porsiyon ağırlığı | Yok | `portion_weight_kg` (varsayılan 0,4 kg) | "Önlenen israf" ölçümü için gerekli |
-| A16 | §7.5 son madde | "Görevli stok miktarını gün…" (kesik) | Porsiyon yalnızca artırılabilir, erken kapatma ve iptal kuralları eklendi | PDF kesik. Niyet en yakın şekilde tamamlandı, **ekip onayına açık** |
+| A16 | §7.5 son madde | "Görevli stok miktarını gün…" (kesik) | Porsiyon yalnızca artırılabilir, erken kapatma ve iptal kuralları eklendi | PDF kesik. **Geçici karar** olarak kabul edildi (07.12.2026); kesin gereksinim değildir |
 | A17 | §8–§28 | Yalnızca içindekilerde başlık (metin yok) | Yeniden yazıldı (bkz. Ek B) | PDF kesik |
+| A18 | Kayıt akışı (v2.0 → v2.1) | Kayıtta numara + parola; hesap `PENDING_VERIFICATION` | Kayıtta yalnızca numara; parola kod doğrulanırken belirlenir; hesap yalnızca doğrulamadan sonra oluşur | Başkasının numarasıyla önceden parola belirlenmesini engellemek (S1) |
+| A19 | Durum alanları (v2.0 → v2.1) | PostgreSQL `ENUM` | VARCHAR + CHECK | Migration kolaylığı, aynı bütünlük (S1) |
+| A20 | Öğrenci kişisel verisi (v2.0 → v2.1) | `users` tablosunda e-posta ve ad | Yalnızca `student_registry`'de | Kişisel veri tekrarının önlenmesi (KVKK, S1) |
 
 ## Ek B: v1.0 İçindekiler Eşlemesi
 
