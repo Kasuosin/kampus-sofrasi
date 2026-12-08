@@ -96,7 +96,7 @@ Geliştirmede Vite, `/api` isteklerini `http://127.0.0.1:8000`'e yönlendirir (`
 
 ## 8. Üretime geçiş notları (yapılmadı; kontrol listesi)
 
-Bu proje kapsamında **üretim ortamına kurulum yapılmamıştır**. Üretime geçerken:
+Bu proje kapsamında **üretim (pilot) ortamına kurulum yapılmamıştır**. Sunum için kurulan canlı demo ortamı §10'dadır. Üretime geçerken:
 
 | Konu | Yapılacak |
 |---|---|
@@ -122,3 +122,42 @@ Uygulama, üretimde güvensiz ayarla (DEBUG açık, console e-posta, güvensiz c
 | `429 Çok fazla istek` | IP hız sınırı; mesajdaki süre kadar bekleyin. Geliştirmede backend'i yeniden başlatmak sayaçları sıfırlar |
 | Kamera açılmıyor | Kamera yalnızca `localhost` veya HTTPS'te çalışır; tarayıcı izni gerekir. Kısa kod ile elle giriş her zaman kullanılabilir |
 | Aynı makinede ikinci kurulum | `docker-compose.yml` konteyner adı sabittir (`yemek_db`); ikinci kopya için ayrı proje adı, port ve konteyner adı gerekir |
+
+## 10. Canlı demo ortamı (Vercel + Render + Neon)
+
+08.12.2026'da sunum ve demo için ücretsiz planlarla bir **canlı demo ortamı** kuruldu. Bu kurulum **gerçek kullanım (pilot) ortamı değildir**: §8'deki yedekleme, üniversite SMTP'si, KVKK metni gibi maddeler hâlâ açıktır (bkz. [bilinen-sorunlar.md](bilinen-sorunlar.md) B34, B39).
+
+| Parça | Hizmet | Adres / ayar |
+|---|---|---|
+| Frontend | Vercel (proje `kampus-sofrasi`) | https://kampus-sofrasi.vercel.app |
+| Backend | Render, ücretsiz web servisi, Frankfurt | https://kampus-sofrasi-api.onrender.com. Ayarlar depodaki `render.yaml` (Blueprint) dosyasında |
+| Veritabanı | Neon, PostgreSQL 16, Frankfurt (proje `kampus-sofrasi`) | Bağlantı adresi yalnızca Render ortam değişkeninde (`DATABASE_URL`) |
+
+**Neden `/api` Vercel üzerinden geçiyor:** Oturum yenileme çerezi `SameSite=strict` olduğu için frontend ile backend aynı adreste görünmelidir. `frontend/vercel.json`, `/api/*` isteklerini Render'daki backend'e aktarır ve diğer adresleri `index.html`'e yönlendirir (React yönlendirmesi). Tarayıcı yalnızca `kampus-sofrasi.vercel.app` ile konuşur; kodda değişiklik gerekmedi.
+
+**Render ortam değişkenleri:** `render.yaml` içinde tanımlıdır. `SECRET_KEY` Render tarafından üretilir. `DATABASE_URL`, `SMTP_USER`, `SMTP_PASSWORD` ve `EMAIL_FROM` kurulumda panelde elle girildi ve Git'e yazılmadı. `TRUST_PROXY_HEADERS=true` (Vercel ve Render vekilleri arkasında gerçek istemci IP'si için). Backend her açılışta `alembic upgrade head` çalıştırır.
+
+**Veritabanının hazırlanması (bir kez, yerel makineden):**
+
+```bash
+cd backend
+# DATABASE_URL: Neon bağlantı adresi, sürücü öneki postgresql+psycopg://
+# Seed betiği APP_ENV=production'da çalışmayı reddeder; demo verisi bilerek development modunda yüklendi.
+# SEED_ADMIN_PASSWORD / SEED_STAFF_PASSWORD: canlıya özel, yerel ortamdan FARKLI parolalar
+DATABASE_URL=... APP_ENV=development SEED_ADMIN_PASSWORD=... SEED_STAFF_PASSWORD=... alembic upgrade head
+DATABASE_URL=... APP_ENV=development SEED_ADMIN_PASSWORD=... SEED_STAFF_PASSWORD=... python -m scripts.seed
+```
+
+Örnek öğrencilerin e-postaları sahte olduğundan canlıda kayıt kodu kimseye ulaşmaz. Bu yüzden 5 demo öğrenci hesabı (`9990000001`–`9990000005`) ortak bir demo parolasıyla doğrudan veritabanında oluşturuldu (denetim kaydı: `ACCOUNT_ACTIVATED`, `source=demo_setup`). Canlı parolalar depoda ve belgelerde **yoktur**; ekipte ayrıca saklanır.
+
+**Güncelleme:**
+
+| Parça | Nasıl |
+|---|---|
+| Backend | `main` dalına gönderilen her commit Render'da otomatik yeniden kurulur |
+| Frontend | Vercel GitHub'a bağlı değildir; `cd frontend && vercel deploy --prod` ile elle yayınlanır |
+
+**Demo sırasında dikkat:**
+- Render ücretsiz planında backend 15 dk boşta kalınca uyur; ilk istek 30–60 sn sürer. Sunumdan önce siteyi açıp bir kez giriş yapın. Uykuda zamanlayıcı da durur, uyanınca devam eder.
+- Kayıt ve parola sıfırlama canlıda kullanılamaz (sahte e-posta adresleri); hazır hesaplar kullanılır.
+- Kamera ile QR okuma HTTPS istediği için canlı adreste telefonla denenebilir (henüz denenmedi, B13).

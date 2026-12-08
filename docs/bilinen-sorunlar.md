@@ -10,16 +10,17 @@ Bu liste S1–S6 boyunca kaydedilen tüm bulguların **son durumudur**. Numarala
 |---|---|---|---|---|
 | B35 | 🔴 | **Onaylı KVKK aydınlatma metni yok.** Kayıt ekranında yalnızca kısa bir bilgilendirme var (S6) | Gerçek kullanıma geçilemez | Metin üniversitenin hukuk birimince hazırlanıp onaylanmalı |
 | B6 | 🔴 | DEÜ öğrenci e-posta uzantısı (`ogr.deu.edu.tr`) **varsayımdır** | Yanlışsa gerçek liste içe aktarılamaz | Üniversiteyle teyit; `.env` ile değiştirilebilir |
-| B13 | 🟠 | Gerçek telefon kamerasıyla QR okuma test edilmedi (ekip kararı) | Odak/ışık sorunları bilinmiyor; elle kod girişi yedek yol | HTTPS ortamında telefonla deneme |
+| B13 | 🟠 | Gerçek telefon kamerasıyla QR okuma test edilmedi (ekip kararı) | Odak/ışık sorunları bilinmiyor; elle kod girişi yedek yol | Canlı demo adresinde (HTTPS) telefonla deneme |
 | B38 | 🟠 | Çok kullanıcılı eşzamanlı **yük testi** ve gerçek sunucu donanımında ölçüm yapılmadı | Yoğun öğle saatindeki davranış ölçülmedi | Pilot öncesi yük testi (ör. k6/Locust) |
-| B34 | 🟠 | **Üretim ortamı kurulmadı** (HTTPS, ters vekil, SMTP, yedekleme) | Yalnızca yapılandırma korumaları test edildi | Kurulum rehberi §8 kontrol listesi |
+| B34 | 🟠 | **Üretim (pilot) ortamı kurulmadı** (üniversite SMTP'si, yedekleme, kalıcı sunucu). 08.12.2026'da yalnızca ücretsiz planlarla bir **canlı demo** kuruldu (Vercel + Render + Neon, HTTPS) | Demo ortamında yedekleme ve izleme yok; ücretsiz plan uyur | Kurulum rehberi §8 kontrol listesi; demo ortamı §10 |
+| B39 | 🟡 | **Canlı demo sınırlamaları:** kayıt ve parola sıfırlama çalışmaz (örnek e-postalar sahte); Render ücretsiz planında ilk istek 30–60 sn; uykuda zamanlayıcı durur; frontend GitHub'dan otomatik yayınlanmaz | Yalnızca demo | Hazır demo hesapları; sunum öncesi siteyi uyandırma (kurulum rehberi §10) |
 | B24 | 🟠 | Hız sınırı sayaçları uygulama sürecinin belleğinde | Çok süreçli kurulumda süreç başına sayılır; yeniden başlatmada sıfırlanır | Üretimde ters vekilde de sınır |
 | B25 | 🟠 | Kampüs ağında (NAT) çok öğrenci aynı IP'yi paylaşabilir | Yoğun anlarda meşru kullanıcı 429 alabilir. S6'da refresh sınırı bu nedenle 600/dk'ya çıkarıldı | Pilotta işlem kayıtlarıyla izlenip ayarlanmalı |
 | B4 | 🟡 | Hesap kilidi (5 hatalı giriş) bir saldırganca bilerek tetiklenebilir | 15 dk hizmet engeli; parola sıfırlama kilidi kaldırır; IP sınırı denemeleri yavaşlatır | Kabul edildi |
 | B14 | 🟡 | `html5-qrcode` 2023'ten beri güncellenmiyor | Uzun vadede tarayıcı uyumluluğu riski | İzlenecek; okuma tek bileşende soyutlandı |
 | B37 | 🟡 | Python bağımlılıkları için otomatik açık taraması (pip-audit vb.) yapılmadı (`npm audit`: 0 açık) | Bilinen bir açık gözden kaçabilir | Teslim/pilot öncesi çalıştırılmalı |
 | B11 | 🟡 | Görsel (Playwright) test betikleri depoya eklenmedi; onaylı yığında frontend test aracı yok | Görsel regresyon tekrar çalıştırılamaz | Ekip onaylarsa `frontend/e2e` altına eklenebilir |
-| B33 | 🟡 | Sürekli entegrasyon (CI) ve uzak depo (GitHub) yok (ekip kararı: henüz bağlanmadı) | Testler elle çalıştırılıyor | GitHub'a geçerken Actions ile pytest + lint + build |
+| B33 | 🟡 | Sürekli entegrasyon (CI) yok. GitHub deposu 08.12.2026'da açıldı (`Kasuosin/kampus-sofrasi`, herkese açık) | Testler elle çalıştırılıyor | GitHub Actions ile pytest + lint + build |
 | B18 | 🟡 | Görevli, indirimli teslimatta yemek adını görmüyor (damgalanmayı önleme kararı) | Aynı anda birden fazla ilan varsa öğrencinin ekranına bakılır | Kabul edilen ödünleşim |
 | B19 | 🟡 | Görevli, ilan kartındaki teslim sayılarından askıda öğün teslimatını dolaylı çıkarabilir | Düşük | Kabul edildi |
 | B20 | 🟡 | Servis saatleri her gün aynı; hafta sonu/tatil tanımlanamaz | Kapalı günlerde de kod oluşturulabilir (yemekhane pasifleştirilmedikçe) | Gerekirse gün bazlı aralık |

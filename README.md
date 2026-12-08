@@ -6,6 +6,8 @@ Dokuz Eylül Üniversitesi yemekhanelerinde gün sonunda artan yemekleri doğrul
 
 **Durum (08.12.2026):** S0–S6 tamamlandı. Akademik teslim ve demo için hazır; gerçek kullanıma (pilot) geçiş için açık konular [`docs/bilinen-sorunlar.md`](docs/bilinen-sorunlar.md) dosyasındadır. Geliştirme ve testlerde yalnızca **sahte** veri kullanılmıştır.
 
+**Canlı demo:** https://kampus-sofrasi.vercel.app (Vercel + Render + Neon, ücretsiz planlar; ilk açılış 30–60 sn sürebilir). Ayrıntılar: [kurulum-rehberi.md §10](docs/kurulum-rehberi.md#10-canlı-demo-ortamı-vercel--render--neon).
+
 | Belge | İçerik |
 |---|---|
 | [PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md) | Gereksinimler, mimari, iş kuralları, güvenlik/KVKK, sprint planı ve sonuçları, maliyet ve sürdürülebilirlik |

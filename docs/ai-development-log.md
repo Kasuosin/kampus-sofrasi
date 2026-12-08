@@ -9,6 +9,40 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 08.12.2026 – S6 sonrası: "Kampüs Sofrası" adı, demo isimleri, GitHub ve canlı demo
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | — | **Kullanılmadı** |
+| Yerleşik araçlar | Read / Write / Edit / Grep / Bash / PowerShell | Ad değişikliği, belge güncellemeleri, pytest, build, lint, canlı ortamda uçtan uca giriş testi (`curl`) |
+| Yerleşik araçlar | AskUserQuestion | Eski test hesapları ve isimler için kullanıcıya soru |
+| Komut satırı araçları | `winget` ile GitHub CLI (`gh`); `npm -g` ile Vercel CLI ve `neonctl` | Depo oluşturma, frontend yayını, Neon veritabanı oluşturma. Girişleri (`gh auth login`, `vercel login`, `neonctl auth`) kullanıcı kendisi yaptı |
+| Web paneli | Render (kullanıcı tarafından) | Blueprint ile backend kurulumu; gizli değerleri kullanıcı girdi |
+
+**Ekibin verdiği kararlar:**
+- Sistemin görünen adı "Kampüs Sofrası" oldu.
+- Demo isimleri: yönetici Şimal Yaren Akdağ, görevli Selin Ervanur Özdoğan, öğrenci `9990000001` Utku Balcıoğlu.
+- Eski 17 Postman/görsel test görevli hesabı (yerel veritabanı) silinmeden askıya alındı.
+- GitHub deposu açıldı ve **herkese açık** yapıldı; canlı demo CLI ile kuruldu (amaç: sunum/demo). Veritabanı olarak Neon seçildi (YZ, Supabase ile karşılaştırıp önerdi).
+
+**YZ'nin önerip uyguladığı kararlar:**
+- Vercel'in `/api` isteklerini Render'a aktarması (`SameSite=strict` çerez nedeniyle; kod değişikliği gerekmedi).
+- Render için `render.yaml` Blueprint; gizli değerler `sync: false`, `SECRET_KEY` Render'da üretilir.
+- Canlıda yerelden farklı, yeni üretilmiş parolalar; 5 demo öğrenci hesabının doğrudan oluşturulması (örnek e-postalar sahte olduğu için).
+- Göndermeden önce Git geçmişinde `.env` dosyası ve gerçek gizli değer taraması (bulunmadı).
+
+**YZ'nin kendi hataları / tespit edilen sorunlar:**
+- Daha önceki bir oturumda giriş hatası, backend 8001 portunda başlatılarak geçici olarak "çözülmüştü"; asıl neden `frontend/.env.local` içindeki proxy hedefinin 8001 olmasıydı. Backend 8000'de açılınca "Bir hata oluştu" hatası geri geldi. Proxy 8000'e çevrildi (Git dışı dosya).
+- `vercel link`, `frontend/.gitignore`'a `.env*` ekledi; bu kural `.env.example`'ı da kapsıyordu → `!.env.example` istisnası eklendi. İlk düzeltme denemesi CRLF satır sonu yüzünden eşleşmedi, ikinci denemede düzeltildi.
+- Yardımcı betiklerde yanlış modül adı (`app.db`, `app.database`, `app.core.clock`) ile iki başarısız deneme; veriye etkisi olmadı.
+
+**Doğrulama:** pytest 384/384 (iki kez; hiçbir test değiştirilmedi), `npm run build` ve oxlint temiz. Canlı adreste (Vercel → Render → Neon) yönetici, görevli ve öğrenci girişi, oturum çerezi ve yenileme başarılı; yanlış parola 401. Canlıda ilan → rezervasyon → QR teslimat akışı **denenmedi**; telefon kamerası **denenmedi**.
+
+---
+
 ## 07–08.12.2026 – S6: Final test, güvenlik, performans, hata düzeltme ve teslim hazırlığı
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
