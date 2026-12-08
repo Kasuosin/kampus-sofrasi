@@ -150,14 +150,15 @@ class ApplicationRow:
 
 
 def admin_list_applications(
-    db: Session, status: SupportApplicationStatus | None, limit: int = 200
+    db: Session, status: SupportApplicationStatus | None, limit: int = 50, offset: int = 0
 ) -> list[ApplicationRow]:
     stmt = (
         select(SupportApplication, StudentRegistry.student_no, StudentRegistry.full_name)
         .join(User, User.id == SupportApplication.student_id)
         .join(StudentRegistry, StudentRegistry.id == User.registry_id)
-        .order_by(SupportApplication.submitted_at.desc())
+        .order_by(SupportApplication.submitted_at.desc(), SupportApplication.id)
         .limit(limit)
+        .offset(offset)
     )
     if status is not None:
         stmt = stmt.where(SupportApplication.status == status)
@@ -395,14 +396,17 @@ def record_donation(
     return donation
 
 
-def list_donations(db: Session, limit: int = 200) -> list[SuspendedMealDonation]:
+def list_donations(db: Session, limit: int = 50, offset: int = 0) -> list[SuspendedMealDonation]:
     return list(
         db.scalars(
             select(SuspendedMealDonation)
             .order_by(
-                SuspendedMealDonation.donated_on.desc(), SuspendedMealDonation.created_at.desc()
+                SuspendedMealDonation.donated_on.desc(),
+                SuspendedMealDonation.created_at.desc(),
+                SuspendedMealDonation.id,
             )
             .limit(limit)
+            .offset(offset)
         ).all()
     )
 

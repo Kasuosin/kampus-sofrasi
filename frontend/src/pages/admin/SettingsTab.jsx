@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { getSettings, importRegistry, updateSettings } from '../../api/admin'
 import { Alert } from '../../components/ui'
-import { Btn, Card } from './common'
-import { useAction } from './helpers'
+import { Btn, Card, LoadState } from './common'
+import { useAction, useLoadState } from './helpers'
 
 export default function SettingsTab() {
   const [settings, setSettings] = useState([])
@@ -15,12 +15,18 @@ export default function SettingsTab() {
   const [deactivate, setDeactivate] = useState(false)
   const [report, setReport] = useState(null)
 
-  useEffect(() => {
-    getSettings().then((s) => {
+  const ls = useLoadState()
+  const { track } = ls
+  const loadSettings = useCallback(() => {
+    track(getSettings()).then((s) => {
+      if (!s) return
       setSettings(s)
       setDraft(Object.fromEntries(s.map((x) => [x.key, String(x.value)])))
     })
-  }, [])
+  }, [track])
+  useEffect(() => {
+    loadSettings()
+  }, [loadSettings])
 
   const changed = settings.filter((s) => draft[s.key] !== String(s.value))
 
@@ -38,6 +44,7 @@ export default function SettingsTab() {
   return (
     <>
       <Card title="Sistem ayarları">
+        <LoadState state={ls} onRetry={loadSettings} />
         {action.message && <Alert kind={action.message.kind}>{action.message.text}</Alert>}
         <div className="grid gap-3 md:grid-cols-2">
           {settings.map((s) => (

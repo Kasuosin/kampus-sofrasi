@@ -56,4 +56,8 @@ LIMITS: dict[str, tuple[int, int]] = {
     "reservation_create": (30, 60),
     "support_claim": (20, 60),
     "delivery_verify": (120, 60),  # görevli cihazı yoğun serviste hızlı okutabilir
+    # S6: her sayfa açılışı 1 refresh yapar ve kampüs NAT'ı IP paylaştırır; yalnızca yük amaçlı
+    # kötüye kullanıma karşı cömert sınır (token zaten tahmin edilemez)
+    "auth_refresh": (600, 60),
+    "admin_reports": (30, 60),  # S6: ağır rapor sorguları
 }

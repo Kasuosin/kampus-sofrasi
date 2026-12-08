@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFi
 from fastapi.responses import JSONResponse
 
 from app.core.errors import AppError
-from app.deps import AdminUser, DbSession, client_ip
+from app.deps import AdminUser, DbSession, client_ip, rate_limit
 from app.schemas.meals import (
     CafeteriaCreate,
     CafeteriaOut,
@@ -73,11 +73,13 @@ def import_registry(
 
 @router.get("/cafeterias", response_model=list[CafeteriaOut])
 def list_cafeterias(db: DbSession, _: AdminUser):
+    """Tüm yemekhaneler (pasifler dahil) ve servis saatleri."""
     return cafeteria_service.list_all(db)
 
 
 @router.post("/cafeterias", status_code=status.HTTP_201_CREATED, response_model=CafeteriaOut)
 def create_cafeteria(body: CafeteriaCreate, request: Request, db: DbSession, admin: AdminUser):
+    """Yemekhane ekler (ad benzersiz; büyük/küçük harf duyarsız)."""
     return cafeteria_service.create(db, body.name, body.location, admin.id, client_ip(request))
 
 
@@ -98,6 +100,7 @@ def update_cafeteria(
 
 @router.get("/staff-users", response_model=list[StaffUserOut])
 def list_staff_users(db: DbSession, _: AdminUser):
+    """Atanabilir görevli hesapları."""
     return [
         StaffUserOut(id=u.id, full_name=u.full_name, email=u.email)
         for u in cafeteria_service.list_staff_users(db)
@@ -106,6 +109,7 @@ def list_staff_users(db: DbSession, _: AdminUser):
 
 @router.get("/cafeterias/{cafeteria_id}/staff", response_model=list[StaffUserOut])
 def cafeteria_staff(cafeteria_id: uuid.UUID, db: DbSession, _: AdminUser):
+    """Yemekhaneye atanmış görevliler."""
     return [
         StaffUserOut(id=u.id, full_name=u.full_name, email=u.email)
         for u in cafeteria_service.staff_of(db, cafeteria_id)
@@ -120,6 +124,7 @@ def assign_staff(
     db: DbSession,
     admin: AdminUser,
 ):
+    """Görevliyi yemekhaneye atar."""
     cafeteria_service.assign_staff(db, cafeteria_id, user_id, admin.id, client_ip(request))
     return Response(status_code=204)
 
@@ -132,6 +137,7 @@ def unassign_staff(
     db: DbSession,
     admin: AdminUser,
 ):
+    """Görevlinin yemekhane atamasını kaldırır."""
     cafeteria_service.unassign_staff(db, cafeteria_id, user_id, admin.id, client_ip(request))
     return Response(status_code=204)
 
@@ -180,11 +186,13 @@ def _settings_out(values: dict) -> list[SettingOut]:
 
 @router.get("/settings", response_model=list[SettingOut])
 def get_settings_(db: DbSession, _: AdminUser):
+    """Sistem ayarları (limitler, oranlar, süreler) ve geçerli aralıkları."""
     return _settings_out(settings_service.get_all(db))
 
 
 @router.patch("/settings", response_model=list[SettingOut])
 def update_settings(body: SettingsUpdate, request: Request, db: DbSession, admin: AdminUser):
+    """Ayarları değiştirir; tümü önce doğrulanır, değişiklik işlem kaydına yazılır."""
     values = settings_service.update(db, body.values, admin.id, client_ip(request))
     return _settings_out(values)
 
@@ -201,14 +209,17 @@ def _report_params(
 ReportQuery = Annotated[report_service.ReportParams, Depends(_report_params)]
 
 
-@router.get("/reports")
+@router.get("/reports", dependencies=[rate_limit("admin_reports")])
 def report(params: ReportQuery, db: DbSession, _: AdminUser):
     """Dönemsel rapor (TR saati). Önlenen israf: ölçülmüş ve tahmini kg AYRI verilir."""
     return report_service.build(db, params)
 
 
-@router.get("/reports.csv")
+@router.get("/reports.csv", dependencies=[rate_limit("admin_reports")])
 def report_csv(params: ReportQuery, request: Request, db: DbSession, admin: AdminUser):
+    """Dönem raporunu Türkçe Excel uyumlu CSV olarak indirir (kişisel veri içermez; indirme
+    kaydedilir).
+    """
     data = report_service.build(db, params)
     audit.record(
         db,

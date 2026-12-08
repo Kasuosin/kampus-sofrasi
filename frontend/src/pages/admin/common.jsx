@@ -81,3 +81,39 @@ export function Stat({ label, value, hint }) {
     </div>
   )
 }
+
+/** Sayfalama: önceki/sonraki ve gösterilen aralık. Tek sayfalık listede görünmez. */
+export function Pager({ offset, pageSize, count, onChange }) {
+  if (offset === 0 && count < pageSize) return null
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2 text-sm text-gray-600">
+      <Btn variant="secondary" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - pageSize))}>
+        Önceki
+      </Btn>
+      <span>
+        {count === 0 ? 'Kayıt yok' : `${offset + 1}–${offset + count}. kayıtlar`}
+      </span>
+      <Btn variant="secondary" disabled={count < pageSize} onClick={() => onChange(offset + pageSize)}>
+        Sonraki
+      </Btn>
+    </div>
+  )
+}
+
+/** Standart yüklenme ve hata gösterimi (S6). Hata varsa "Tekrar dene" düğmesi sunar. */
+export function LoadState({ state, onRetry }) {
+  if (state.error) {
+    return (
+      <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <span>{state.error}</span>
+        {onRetry && (
+          <Btn variant="secondary" onClick={onRetry}>
+            Tekrar dene
+          </Btn>
+        )}
+      </div>
+    )
+  }
+  if (state.loading) return <p className="mb-3 text-sm text-gray-500" role="status">Yükleniyor…</p>
+  return null
+}

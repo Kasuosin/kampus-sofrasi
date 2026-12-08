@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { getApiHealth, getDbHealth } from '../api/health'
 import StatusBadge from '../components/StatusBadge'
 
-/** S0 iskelet sayfası: backend ve veritabanı bağlantısını doğrular. */
+/** Sistem durumu sayfası (/durum): API ve veritabanının çalışıp çalışmadığını gösterir. */
 export default function HomePage() {
   const [api, setApi] = useState('loading')
   const [db, setDb] = useState({ state: 'loading', version: null })
@@ -27,7 +28,11 @@ export default function HomePage() {
           Dinamik Yemek İsrafı ve Askıda Öğün Ağı
         </h1>
         <p className="mt-2 text-gray-600">
-          Geliştirme ortamı — S0 iskeleti. Özellik ekranları sonraki sprintlerde eklenecek.
+          Bu sayfa sistem bileşenlerinin çalışıp çalışmadığını gösterir. Uygulamayı kullanmak için{' '}
+          <Link to="/giris" className="font-semibold text-brand-600 underline">
+            giriş yapın
+          </Link>
+          .
         </p>
       </header>
 

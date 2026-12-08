@@ -63,6 +63,12 @@ export default function RegisterPage() {
         />
         <Button loading={loading}>Doğrulama kodu gönder</Button>
       </form>
+      {/* Onaylı KVKK aydınlatma metni üniversitenin hukuk birimi onayından sonra buraya eklenecek */}
+      <p className="mt-4 text-xs leading-relaxed text-gray-500">
+        <strong className="font-semibold text-gray-600">Kişisel verileriniz:</strong> Öğrenci numaranız, adınız ve
+        üniversite e-postanız yalnızca öğrenci doğrulaması, rezervasyon ve teslimat için işlenir; başka kullanıcılarla
+        paylaşılmaz. KVKK aydınlatma metni, üniversitenin hukuk birimi onayladıktan sonra burada yayımlanacaktır.
+      </p>
     </AuthLayout>
   )
 }

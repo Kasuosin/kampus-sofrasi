@@ -27,7 +27,9 @@ export const excuseNoShow = (reservationId, note) => post(`/admin/reservations/$
 export const liftRestriction = (restrictionId, note) => post(`/admin/restrictions/${restrictionId}/lift`, { note })
 
 // Başvurular
-export const listApplications = (status) => get('/admin/support-applications', status ? { status } : {})
+export const PAGE_SIZE = 50
+export const listApplications = (status, offset = 0) =>
+  get('/admin/support-applications', { ...(status ? { status } : {}), limit: PAGE_SIZE, offset })
 export const getApplication = (id) => get(`/admin/support-applications/${id}`)
 export const approveApplication = (id, body) => post(`/admin/support-applications/${id}/approve`, body)
 export const rejectApplication = (id, body) => post(`/admin/support-applications/${id}/reject`, body)
@@ -36,7 +38,7 @@ export const rejectApplication = (id, body) => post(`/admin/support-applications
 export const getPool = () => get('/admin/suspended-meals/pool')
 export const listSponsors = () => get('/admin/sponsors')
 export const createSponsor = (body) => post('/admin/sponsors', body)
-export const listDonations = () => get('/admin/donations')
+export const listDonations = (offset = 0) => get('/admin/donations', { limit: PAGE_SIZE, offset })
 export const createDonation = (body) => post('/admin/donations', body)
 
 // Yemekhaneler

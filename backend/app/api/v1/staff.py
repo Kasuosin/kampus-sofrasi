@@ -47,11 +47,13 @@ def staff_context(db: DbSession, staff: StaffUser):
 
 @router.get("/listings", response_model=list[StaffListingOut])
 def today_listings(db: DbSession, staff: StaffUser):
+    """Görevlinin atandığı yemekhanelerin bugünkü ilanları ve rezervasyon/teslim sayıları."""
     return [_out(x) for x in listing_service.staff_today(db, staff)]
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED, response_model=StaffListingOut)
 def create_listing(body: ListingCreate, request: Request, db: DbSession, staff: StaffUser):
+    """Kalan porsiyon ilanı oluşturur (indirimli fiyat sunucuda hesaplanır; saatler TR saatidir)."""
     listing = listing_service.create(
         db, staff, listing_service.NewListing(**body.model_dump()), client_ip(request)
     )
@@ -93,11 +95,13 @@ def delivery_history(cafeteria_id: uuid.UUID, db: DbSession, staff: StaffUser):
 def add_portions(
     listing_id: uuid.UUID, body: AddPortions, request: Request, db: DbSession, staff: StaffUser
 ):
+    """İlana porsiyon ekler (porsiyon yalnızca artırılabilir)."""
     listing = listing_service.add_portions(db, staff, listing_id, body.count, client_ip(request))
     return _out(listing_service.with_counts(db, listing))
 
 
 @router.post("/listings/{listing_id}/close", response_model=StaffListingOut)
 def close_listing(listing_id: uuid.UUID, request: Request, db: DbSession, staff: StaffUser):
+    """İlanı erken kapatır; aktif rezervasyonlar iptal edilir (öğrencinin hakkından sayılmaz)."""
     listing = listing_service.close(db, staff, listing_id, client_ip(request))
     return _out(listing_service.with_counts(db, listing))

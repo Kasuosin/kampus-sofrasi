@@ -79,6 +79,11 @@ class Settings(BaseSettings):
                 problems.append("COOKIE_SECURE=false")
             if "change-me" in self.secret_key:
                 problems.append("SECRET_KEY varsayılan değerde")
+            if not self.rate_limit_enabled:
+                problems.append("RATE_LIMIT_ENABLED=false")
+            insecure = [o for o in self.cors_origin_list if not o.startswith("https://")]
+            if insecure:
+                problems.append("CORS_ORIGINS HTTPS olmayan adres içeriyor")
             if problems:
                 raise ValueError("Üretim için güvensiz ayarlar: " + ", ".join(problems))
         if self.email_backend not in {"console", "smtp"}:

@@ -9,6 +9,43 @@ Bu dosya, projede **gerçekten kullanılan** yapay zekâ araçlarının kaydıd�
 
 ---
 
+## 07–08.12.2026 – S6: Final test, güvenlik, performans, hata düzeltme ve teslim hazırlığı
+
+**Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5
+
+| Tür | Araç | Kullanım amacı |
+|---|---|---|
+| MCP sunucusu | — | **Kullanılmadı** |
+| Skill | — | **Kullanılmadı** |
+| Yerleşik araçlar | Read / Write / Edit / Grep | Kod incelemesi (SQL, XSS, CSRF, oturum, hata yanıtları), düzeltmeler, dokümanlar; Read ile ekran görüntüleri incelendi |
+| Yerleşik araçlar | PowerShell | pytest (eşzamanlılık 10 tekrar), Alembic, ruff, oxlint, build, Docker (ayrı performans veritabanı ve temiz kurulum ortamı), Git geçmişi taraması |
+| Tarayıcı otomasyonu | `playwright-core` + Microsoft Edge (headless), geçici klasörde | S6 tüm rotalar (94 adım), hata durumları (13), S2–S5 regresyonu (94); API yanıtlarını yapay 500'e çevirme |
+| Komut satırı aracı | Newman (`npx`) | Postman koleksiyonu, iki kez |
+| Yardımcı betikler | Depoda: `backend/scripts/generate_docs.py` (API ve şema dokümanını koddan üretir). Geçici: performans verisi (SQL) ve ölçüm betiği, sayfalama/docstring/yükleme durumu yamaları, Postman yaması, doküman güncelleme betiği, görsel test çalıştırıcısı | Tutarlı ve denetlenebilir değişiklik |
+
+**Ekibin verdiği kararlar:** S5'teki dört öneri onaylandı (tarayıcı ile PDF, askıda öğünün israf hesabı dışında tutulması, mazeretin kısıtlamayı otomatik kaldırmaması, bellek içi hız sınırı). S6 kapsamı: yeni büyük özellik eklemeden sağlamlaştırma ve akademik teslim belgeleri.
+
+**YZ'nin önerip uyguladığı (onaya sunulan) kararlar:**
+- Uç noktaları OpenAPI'den okuyan otomatik yetki matrisi testi.
+- Standart 404/405/500 yanıtları; `/health/db` sürümünün yalnızca geliştirmede verilmesi; üretim korumalarına hız sınırı ve HTTPS-CORS eklenmesi.
+- Refresh (600/dk) ve rapor (30/dk) hız sınırları; ilk denenen 60/dk'lık refresh sınırının oturumları düşürdüğü görsel testte görülünce gevşetilmesi.
+- İki rapor indeksi (ölçümle gerekçelendirildi) ve listelerde `limit/offset` sayfalaması.
+- Yönetici panelinde standart yüklenme/hata durumu; görevli sekmesinin adreste tutulması; örnek görevli/yönetici adlarının rol adından ayrılması; `/durum` metninin güncellenmesi.
+- Onaylı metin gelene kadar kayıt ekranında kısa kişisel veri bilgilendirmesi (hukuki metin **yazılmadı**).
+- API ve veritabanı şeması dokümanlarının elle değil koddan üretilmesi.
+
+**Testlerin/incelemenin yakaladığı ve düzeltilen hatalar:** Refresh hız sınırının oturumları düşürmesi (S6'da YZ'nin kendi eklediği hata, görsel testte bulundu); standart dışı hata yanıtları; `/health/db` sürüm sızıntısı; LIKE joker karakterleri; sessizce kesilen listeler; eskimiş `/durum` metni; yenilemede kaybolan görevli sekmesi; hata yakalamayan yönetici yüklemeleri; OpenAPI'de İngilizce otomatik özetler (38 uç noktaya Türkçe açıklama eklendi).
+
+**YZ'nin kendi hataları (uygulama hatası değil, düzeltildi):** `ratelimit.py`'deki bir metin değişikliğinin eşleşmemesi (test yakaladı); Postman isteğinde boş `status` parametresi (422); görsel testlerde S3 betiğinin 4 numara kullandığının gözden kaçması (zaten kayıtlı numarayla kod beklenmesi); arka plan logunun tamponlanması; S3/S4 kararlarından sonra güncellenmemiş eski test betiği beklentileri; sonuç çıktısı JSON olan betiklerin yanlış filtrelenmesi (bu yüzden bazı görsel testler yeni numaralarla tekrarlandı); test raporu taslağında test edilmemiş bir erişilebilirlik iddiası (düzeltildi); sunum özetinde yanlış tablo sayısı (16 → 18).
+
+**Bilerek değiştirilen önceki test:** S0 `/health/db` testi (sürüm yalnızca geliştirmede). S3 görsel betiğindeki teslimat geçmişi beklentisi (S4 kararıyla yemek adı yok) ve S2 görsel betiğindeki görevli sekmesi adımı.
+
+**Doğrulama (S6):** pytest 384/384, eşzamanlılık 14 test × 10 tekrar, `alembic check` temiz, Postman 174/174 (iki kez), görsel test 201/201, ruff/oxlint temiz, build başarılı, temiz ortam kurulumu başarılı, tüm Git geçmişinde gizli bilgi yok.
+
+**Not:** Çalışma, kullanım sınırı nedeniyle bir kez kesildi ve ertesi gün kaldığı yerden sürdürüldü; arada bilgisayar yeniden başladığı için Docker Desktop ve geliştirme sunucuları yeniden başlatıldı.
+
+---
+
 ## 07.12.2026 – S5: No-show, raporlama, suistimal önleme, KVKK anonimleştirme
 
 **Asistan:** Claude Code (CLI), model: Claude Sonnet 5.5

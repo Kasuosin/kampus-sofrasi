@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { getOverview } from '../../api/admin'
-import Spinner from '../../components/Spinner'
-import { Alert } from '../../components/ui'
-import { errorMessage } from '../../utils/errors'
 import { formatTL } from '../../utils/format'
-import { Card, Stat, Table, Td } from './common'
+import { Card, LoadState, Stat, Table, Td } from './common'
+import { useLoadState } from './helpers'
 
 const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']
 const monthLabel = (key) => {
@@ -15,14 +13,15 @@ const monthLabel = (key) => {
 
 export default function OverviewTab() {
   const [data, setData] = useState(null)
-  const [error, setError] = useState('')
+  const ls = useLoadState()
+  const { track } = ls
+  const load = useCallback(() => track(getOverview()).then((r) => r && setData(r)), [track])
 
   useEffect(() => {
-    getOverview().then(setData).catch((e) => setError(errorMessage(e)))
-  }, [])
+    load()
+  }, [load])
 
-  if (error) return <Alert>{error}</Alert>
-  if (!data) return <Spinner />
+  if (!data) return <LoadState state={ls} onRetry={load} />
 
   const { donations, pool, applications } = data
   return (

@@ -33,6 +33,7 @@ def active_listings(db: DbSession, _: StudentUser):
 
 @router.get("/listings/{listing_id}", response_model=ListingOut)
 def listing_detail(listing_id: uuid.UUID, db: DbSession, _: StudentUser):
+    """Tek ilanın ayrıntısı (yalnızca şu an öğrencilere görünen ilanlar)."""
     match = [x for x in listing_service.visible_to_students(db) if x.id == listing_id]
     if not match or match[0].status != ListingStatus.ACTIVE:
         raise AppError(
@@ -50,6 +51,9 @@ def listing_detail(listing_id: uuid.UUID, db: DbSession, _: StudentUser):
 def create_reservation(
     body: ReservationCreate, request: Request, db: DbSession, student: StudentUser
 ):
+    """İndirimli rezervasyon oluşturur (porsiyon atomik düşülür; limitler ve no-show kısıtlaması
+    uygulanır).
+    """
     return reservation_service.create(db, student, body.listing_id, client_ip(request))
 
 
@@ -57,6 +61,7 @@ def create_reservation(
 def my_reservations(db: DbSession, student: StudentUser):
     # Zamanlayıcı henüz çalışmadıysa öğrencinin süresi dolmuş rezervasyonlarını şimdi kapat:
     # böylece "aktif" kaybolduğunda geçmişte durumu EXPIRED olarak görünür (arayüz nedenini bilir)
+    """Aktif rezervasyon, geçmiş, günlük kullanım, sunucu saati ve no-show durumu."""
     if reservation_service.expire_due(db, clock.utcnow(), student_id=student.id):
         db.commit()
     used, limit = reservation_service.today_usage(db, student)
@@ -86,6 +91,7 @@ def reservation_qr(reservation_id: uuid.UUID, db: DbSession, student: StudentUse
 def cancel_reservation(
     reservation_id: uuid.UUID, request: Request, db: DbSession, student: StudentUser
 ):
+    """Öğrencinin kendi aktif rezervasyonunu iptal eder; porsiyon iade edilir, QR geçersizleşir."""
     return reservation_service.cancel_by_student(db, student, reservation_id, client_ip(request))
 
 

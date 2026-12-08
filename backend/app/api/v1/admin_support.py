@@ -52,16 +52,19 @@ def list_applications(
     db: DbSession,
     _: AdminUser,
     status_: Annotated[SupportApplicationStatus | None, Query(alias="status")] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """Liste görünümünde gerekçe metni YOKTUR; yalnızca ayrıntı uç noktası (kayıt altına alınarak)
     gösterir."""
-    return [_row(r) for r in support_service.admin_list_applications(db, status_)]
+    return [_row(r) for r in support_service.admin_list_applications(db, status_, limit, offset)]
 
 
 @router.get("/support-applications/{application_id}", response_model=AdminApplicationDetail)
 def application_detail(
     application_id: uuid.UUID, request: Request, db: DbSession, admin: AdminUser
 ):
+    """Başvuru ayrıntısı ve gerekçesi; her görüntüleme işlem kaydına yazılır."""
     return _detail(
         support_service.admin_get_application(db, admin, application_id, client_ip(request))
     )
@@ -75,6 +78,7 @@ def approve(
     db: DbSession,
     admin: AdminUser,
 ):
+    """Başvuruyu onaylar (geçerlilik varsayılanı akademik dönem sonu)."""
     support_service.approve(
         db, admin, application_id, body.valid_until, body.note, client_ip(request)
     )
@@ -93,6 +97,7 @@ def reject(
     db: DbSession,
     admin: AdminUser,
 ):
+    """Başvuruyu reddeder (not öğrenciye gösterilir)."""
     support_service.reject(db, admin, application_id, body.note, client_ip(request))
     return _row(
         support_service.admin_get_application(
@@ -103,11 +108,13 @@ def reject(
 
 @router.get("/sponsors", response_model=list[SponsorOut])
 def list_sponsors(db: DbSession, _: AdminUser):
+    """Sponsorlar."""
     return support_service.list_sponsors(db)
 
 
 @router.post("/sponsors", status_code=status.HTTP_201_CREATED, response_model=SponsorOut)
 def create_sponsor(body: SponsorCreate, request: Request, db: DbSession, admin: AdminUser):
+    """Sponsor ekler (sponsorlar sisteme giriş yapmaz)."""
     return support_service.create_sponsor(
         db, admin, body.name, body.type, body.is_anonymous, body.contact_note, client_ip(request)
     )
@@ -117,6 +124,7 @@ def create_sponsor(body: SponsorCreate, request: Request, db: DbSession, admin: 
 def update_sponsor(
     sponsor_id: uuid.UUID, body: SponsorUpdate, request: Request, db: DbSession, admin: AdminUser
 ):
+    """Sponsor bilgilerini günceller."""
     changes = {
         k: v
         for k, v in body.model_dump(exclude_unset=True).items()
@@ -141,8 +149,14 @@ def _donation_out(d) -> DonationOut:
 
 
 @router.get("/donations", response_model=list[DonationOut])
-def list_donations(db: DbSession, _: AdminUser):
-    return [_donation_out(d) for d in support_service.list_donations(db)]
+def list_donations(
+    db: DbSession,
+    _: AdminUser,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """Bağışlar (sayfalı; anonim sponsor adı gizlenir)."""
+    return [_donation_out(d) for d in support_service.list_donations(db, limit, offset)]
 
 
 @router.post("/donations", status_code=status.HTTP_201_CREATED, response_model=DonationOut)
@@ -164,5 +178,6 @@ def create_donation(body: DonationCreate, request: Request, db: DbSession, admin
 
 @router.get("/suspended-meals/pool", response_model=PoolOut)
 def pool(db: DbSession, _: AdminUser):
+    """Askıda Öğün havuzu: kullanılabilir, aktif kodda ayrılmış ve dağıtılan öğün sayıları."""
     c = support_service.pool_counts(db)
     return PoolOut(available=c["AVAILABLE"], allocated=c["ALLOCATED"], distributed=c["USED"])

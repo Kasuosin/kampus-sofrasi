@@ -3,6 +3,28 @@ import { useCallback, useState } from 'react'
 
 import { errorMessage } from '../../utils/errors'
 
+/**
+ * Veri yükleme durumu (S6): track(promise) yükleniyor/hata durumunu yönetir. Hata olursa Türkçe
+ * mesaj saklanır ve undefined döner; çağıran yalnızca başarılı sonucu işler: track(p).then((r) => r && set(r)).
+ */
+export function useLoadState() {
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const track = useCallback(async (promise) => {
+    setLoading(true)
+    setError('')
+    try {
+      return await promise
+    } catch (err) {
+      setError(errorMessage(err))
+      return undefined
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+  return { loading, error, track }
+}
+
 /** İşlem çalıştırıp başarı/hata mesajını yöneten küçük yardımcı. */
 export function useAction() {
   const [busy, setBusy] = useState(false)

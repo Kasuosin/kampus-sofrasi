@@ -37,21 +37,26 @@ SUSPICIOUS_ACTIONS = (
 )
 
 
-def list_users(db: Session, role: UserRole | None, q: str | None, limit: int = 100) -> list[User]:
+def list_users(
+    db: Session, role: UserRole | None, q: str | None, limit: int = 100, offset: int = 0
+) -> list[User]:
     stmt = select(User).outerjoin(StudentRegistry, StudentRegistry.id == User.registry_id)
     if role is not None:
         stmt = stmt.where(User.role == role)
     if q:
-        like = f"%{q.strip().lower()}%"
+        # LIKE joker karakterleri (%, _) kullanıcı girdisinde düz metin olarak aranır
+        term = q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{term}%"
         stmt = stmt.where(
             or_(
-                func.lower(StudentRegistry.student_no).like(like),
-                func.lower(StudentRegistry.full_name).like(like),
-                func.lower(User.full_name).like(like),
-                func.lower(User.email).like(like),
+                func.lower(StudentRegistry.student_no).like(like, escape="\\"),
+                func.lower(StudentRegistry.full_name).like(like, escape="\\"),
+                func.lower(User.full_name).like(like, escape="\\"),
+                func.lower(User.email).like(like, escape="\\"),
             )
         )
-    return list(db.scalars(stmt.order_by(User.created_at.desc()).limit(limit)).all())
+    stmt = stmt.order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)
+    return list(db.scalars(stmt).all())
 
 
 def _email_taken(db: Session, email: str, exclude: uuid.UUID | None = None) -> bool:

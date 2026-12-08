@@ -40,6 +40,7 @@ def claim_out(item: SuspendedMealClaim | None) -> ClaimOut | None:
 
 @router.get("/me", response_model=SupportMeOut)
 def my_support(db: DbSession, student: StudentUser):
+    """Öğrencinin Askıda Öğün durumu: başvurular, geçerlilik, aktif kod, havuzda öğün var mı."""
     v = support_service.student_view(db, student)
     return SupportMeOut(
         server_time=clock.utcnow(),
@@ -55,11 +56,13 @@ def my_support(db: DbSession, student: StudentUser):
 
 @router.post("/applications", status_code=status.HTTP_201_CREATED, response_model=MyApplicationOut)
 def apply(body: ApplicationCreate, request: Request, db: DbSession, student: StudentUser):
+    """Askıda Öğün başvurusu (gerekçe isteğe bağlı; aynı anda tek bekleyen/geçerli başvuru)."""
     return support_service.submit_application(db, student, body.statement, client_ip(request))
 
 
 @router.get("/cafeterias", response_model=list[SupportCafeteriaOut])
 def cafeterias(db: DbSession, _: StudentUser):
+    """Yemekhaneler, servis saatleri ve şu an açık olup olmadıkları."""
     now = clock.utcnow()
     items = db.scalars(
         select(Cafeteria).where(Cafeteria.is_active.is_(True)).order_by(Cafeteria.name)
@@ -89,6 +92,7 @@ def create_claim(body: ClaimCreate, request: Request, db: DbSession, student: St
 
 @router.get("/claims/{claim_id}/qr", response_model=ClaimQrOut)
 def claim_qr(claim_id: uuid.UUID, db: DbSession, student: StudentUser):
+    """Askıda öğün kodunun QR içeriği ve kısa kodu (410: kullanılmış / süresi dolmuş / iptal)."""
     item, view = qr_service.for_student_claim(db, student, claim_id)
     return ClaimQrOut(
         claim=claim_out(item),
@@ -100,5 +104,6 @@ def claim_qr(claim_id: uuid.UUID, db: DbSession, student: StudentUser):
 
 @router.post("/claims/{claim_id}/cancel", status_code=204)
 def cancel(claim_id: uuid.UUID, request: Request, db: DbSession, student: StudentUser):
+    """Öğrencinin aktif askıda öğün kodunu iptal eder; öğün havuza döner (no-show sayılmaz)."""
     support_service.cancel_claim(db, student, claim_id, client_ip(request))
     return Response(status_code=204)

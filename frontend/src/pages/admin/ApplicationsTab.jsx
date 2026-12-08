@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { approveApplication, getApplication, getSettings, listApplications, rejectApplication } from '../../api/admin'
+import { approveApplication, getApplication, getSettings, listApplications, PAGE_SIZE, rejectApplication } from '../../api/admin'
 import { Alert } from '../../components/ui'
 import { errorMessage } from '../../utils/errors'
 import { formatDateTime } from '../../utils/format'
-import { Btn, Card, Table, Td } from './common'
+import { Btn, Card, Pager, Table, Td } from './common'
 import { formatDate, useAction } from './helpers'
 
 const STATUS = {
@@ -76,26 +76,33 @@ function Review({ id, termEnd, onDone, onClose }) {
 export default function ApplicationsTab() {
   const [status, setStatus] = useState('PENDING')
   const [rows, setRows] = useState([])
+  const [offset, setOffset] = useState(0)
   const [termEnd, setTermEnd] = useState('')
   const [open, setOpen] = useState(null)
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
-    listApplications(status).then(setRows).catch((e) => setError(errorMessage(e)))
-  }, [status])
+    listApplications(status, offset).then(setRows).catch((e) => setError(errorMessage(e)))
+  }, [status, offset])
 
   useEffect(() => {
     load()
   }, [load])
   useEffect(() => {
-    getSettings().then((s) => setTermEnd(s.find((x) => x.key === 'academic_term_end')?.value || ''))
+    // Varsayılan bitiş tarihi bilgisidir; alınamazsa onay ekranı tarih alanını boş gösterir
+    getSettings()
+      .then((s) => setTermEnd(s.find((x) => x.key === 'academic_term_end')?.value || ''))
+      .catch(() => {})
   }, [])
 
   return (
     <Card
       title="Askıda Öğün başvuruları"
       actions={
-        <select aria-label="Durum filtresi" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm">
+        <select aria-label="Durum filtresi" value={status} onChange={(e) => {
+            setOffset(0)
+            setStatus(e.target.value)
+          }} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm">
           <option value="PENDING">Bekleyen</option>
           <option value="APPROVED">Onaylanan</option>
           <option value="REJECTED">Reddedilen</option>
@@ -124,6 +131,7 @@ export default function ApplicationsTab() {
           </tr>
         ))}
       </Table>
+      <Pager offset={offset} pageSize={PAGE_SIZE} count={rows.length} onChange={setOffset} />
       {open && (
         <Review
           key={open}

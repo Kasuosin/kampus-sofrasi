@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { listAuditLogs } from '../../api/admin'
 import { formatDateTime } from '../../utils/format'
-import { Btn, Card, Table, Td } from './common'
-import { ACTION_LABELS } from './helpers'
+import { Btn, Card, LoadState, Table, Td } from './common'
+import { ACTION_LABELS, useLoadState } from './helpers'
 
 const PAGE = 50
 
@@ -12,10 +12,12 @@ export default function AuditTab() {
   const [suspicious, setSuspicious] = useState(false)
   const [offset, setOffset] = useState(0)
   const [rows, setRows] = useState([])
+  const ls = useLoadState()
+  const { track } = ls
 
   const load = useCallback(() => {
-    listAuditLogs({ action: action || undefined, suspicious: suspicious || undefined, limit: PAGE, offset }).then(setRows)
-  }, [action, suspicious, offset])
+    track(listAuditLogs({ action: action || undefined, suspicious: suspicious || undefined, limit: PAGE, offset })).then((r) => r && setRows(r))
+  }, [action, suspicious, offset, track])
   useEffect(() => {
     load()
   }, [load])
@@ -53,6 +55,7 @@ export default function AuditTab() {
         </div>
       }
     >
+      <LoadState state={ls} onRetry={load} />
       <Table head={['Zaman', 'İşlem', 'Yapan', 'Kayıt', 'Ayrıntı']} empty="Kayıt yok.">
         {rows.map((l) => (
           <tr key={l.id}>

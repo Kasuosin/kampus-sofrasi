@@ -155,6 +155,8 @@ class SuspendedMealClaim(UUIDPrimaryKeyMixin, Base):
             postgresql_where=text("status IN ('CLAIMED', 'USED')"),
         ),
         Index("ix_suspended_meal_claims_status_expires", "status", "expires_at"),
+        # S6: dönemsel raporlar kullanım zamanına göre filtreler
+        Index("ix_suspended_meal_claims_status_used", "status", "used_at"),
         Index("ix_suspended_meal_claims_student_claimed", "student_id", "claimed_at"),
         CheckConstraint("expires_at > claimed_at", name="expiry_after_claim"),
         CheckConstraint("status <> 'USED' OR used_at IS NOT NULL", name="used_consistency"),

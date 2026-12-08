@@ -132,11 +132,14 @@ def password_reset_confirm(
 
 @router.post("/login", response_model=TokenResponse, dependencies=[rate_limit("auth_login")])
 def login(body: LoginRequest, request: Request, response: Response, db: DbSession):
+    """Öğrenci numarası veya e-posta + parola ile giriş. Access token döner; refresh token httpOnly
+    cookie'ye yazılır.
+    """
     tokens = auth_service.login(db, body.username, body.password, client_ip(request))
     return _token_response(response, tokens)
 
 
-@router.post("/refresh", response_model=TokenResponse)
+@router.post("/refresh", response_model=TokenResponse, dependencies=[rate_limit("auth_refresh")])
 def refresh(request: Request, response: Response, db: DbSession, token: RefreshCookie = None):
     """httpOnly cookie'deki refresh token ile yeni access token alınır (token döndürülür)."""
     tokens = auth_service.refresh_session(db, token, client_ip(request))
@@ -145,6 +148,7 @@ def refresh(request: Request, response: Response, db: DbSession, token: RefreshC
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(response: Response, db: DbSession, token: RefreshCookie = None):
+    """Oturumu kapatır: refresh token iptal edilir ve cookie silinir."""
     auth_service.logout(db, token)
     response.delete_cookie(
         get_settings().refresh_cookie_name,
@@ -157,4 +161,5 @@ def logout(response: Response, db: DbSession, token: RefreshCookie = None):
 
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser):
+    """Giriş yapmış kullanıcının bilgileri (rol, görünen ad, e-posta, öğrenci numarası)."""
     return user_out(user)

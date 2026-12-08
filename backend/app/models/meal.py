@@ -96,6 +96,8 @@ class Reservation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="excuse_only_expired",
         ),
         Index("ix_reservations_status_expires", "status", "expires_at"),
+        # S6: dönemsel raporlar teslim zamanına göre filtreler
+        Index("ix_reservations_status_picked_up", "status", "picked_up_at"),
         Index("ix_reservations_student_reserved", "student_id", "reserved_at"),
         Index("ix_reservations_listing_status", "listing_id", "status"),
     )

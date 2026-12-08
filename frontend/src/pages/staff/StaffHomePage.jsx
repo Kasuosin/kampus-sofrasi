@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import {
   addPortions,
@@ -283,7 +284,10 @@ export default function StaffHomePage() {
   const [listings, setListings] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState('teslimat')
+  // Seçili sekme adreste tutulur (?sekme=): yenilemede korunur, yönetici paneliyle tutarlı
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('sekme') === 'ilanlar' ? 'ilanlar' : 'teslimat'
+  const setTab = (key) => setParams({ sekme: key }, { replace: true })
 
   const load = useCallback(async () => {
     try {

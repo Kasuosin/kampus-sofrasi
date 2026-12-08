@@ -48,8 +48,11 @@ def list_users(
     _: AdminUser,
     role: UserRole | None = None,
     q: str | None = Query(None, max_length=100, description="Öğrenci no, ad veya e-posta"),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
 ):
-    return [_user_out(db, u) for u in users_admin.list_users(db, role, q)]
+    """Kullanıcı listesi ve arama (rol, öğrenci no, ad, e-posta; sayfalı)."""
+    return [_user_out(db, u) for u in users_admin.list_users(db, role, q, limit, offset)]
 
 
 @router.post("/staff", status_code=status.HTTP_201_CREATED, response_model=AdminUserOut)
@@ -65,6 +68,7 @@ def create_staff(body: StaffCreate, request: Request, db: DbSession, admin: Admi
 def update_staff(
     user_id: uuid.UUID, body: StaffUpdate, request: Request, db: DbSession, admin: AdminUser
 ):
+    """Görevlinin adını ve e-postasını günceller."""
     changes = {
         k: (str(v) if k == "email" else v)
         for k, v in body.model_dump(exclude_unset=True).items()
@@ -90,6 +94,7 @@ def suspend(
 
 @router.post("/users/{user_id}/activate", response_model=AdminUserOut)
 def activate(user_id: uuid.UUID, request: Request, db: DbSession, admin: AdminUser):
+    """Askıya alınmış kullanıcıyı yeniden etkinleştirir."""
     return _user_out(db, users_admin.activate(db, admin, user_id, client_ip(request)))
 
 
@@ -130,6 +135,7 @@ def all_audit_logs(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
+    """İşlem geçmişi (sayfalı; işlem türü ve 'yalnızca şüpheli' filtresi)."""
     return _logs(
         users_admin.audit_logs(db, action=action, suspicious=suspicious, limit=limit, offset=offset)
     )
@@ -200,5 +206,6 @@ def excuse_no_show(
 def lift_restriction(
     restriction_id: uuid.UUID, body: NoteRequest, request: Request, db: DbSession, admin: AdminUser
 ):
+    """Aktif no-show kısıtlamasını gerekçeyle kaldırır (kayıt silinmez)."""
     r = abuse.lift(db, admin, restriction_id, body.note, client_ip(request))
     return _no_show_view(db, r.user_id)

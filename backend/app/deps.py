@@ -41,11 +41,11 @@ def client_ip(request: Request) -> str | None:
 def rate_limit(bucket: str):
     """IP bazlı hız sınırı bağımlılığı (core/ratelimit.py LIMITS). Aşılırsa 429 + Retry-After.
     Yeni bir engelleme dönemi başladığında şüpheli işlem olarak kaydedilir."""
-    limit, window = LIMITS[bucket]
 
     def _dep(request: Request, db: DbSession) -> None:
         if not get_settings().rate_limit_enabled:
             return
+        limit, window = LIMITS[bucket]  # istek anında okunur (testlerde değiştirilebilir)
         ip = client_ip(request) or "unknown"
         retry, new_block = limiter.hit(bucket, ip, limit, window)
         if retry is None:

@@ -14,25 +14,27 @@ import {
 } from '../../api/admin'
 import { Alert } from '../../components/ui'
 import { formatDateTime } from '../../utils/format'
-import { Btn, Card, Input, Table, Td } from './common'
-import { ACTION_LABELS, useAction } from './helpers'
+import { Btn, Card, Input, LoadState, Table, Td } from './common'
+import { ACTION_LABELS, useAction, useLoadState } from './helpers'
 
 const STATUS = { ACTIVE: 'Aktif', SUSPENDED: 'Askıda', DISABLED: 'Devre dışı' }
 
 function History({ user, onClose }) {
   const [logs, setLogs] = useState(null)
+  const ls = useLoadState()
+  const { track } = ls
+  const load = useCallback(() => track(getUserAudit(user.id)).then((r) => r && setLogs(r)), [user.id, track])
   useEffect(() => {
-    getUserAudit(user.id).then(setLogs)
-  }, [user.id])
+    load()
+  }, [load])
   return (
     <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4" data-testid="user-history">
       <div className="mb-2 flex items-center justify-between">
         <p className="font-semibold text-gray-900">İşlem geçmişi: {user.display_name}</p>
         <Btn variant="secondary" onClick={onClose}>Kapat</Btn>
       </div>
-      {!logs ? (
-        <p className="text-sm text-gray-500">Yükleniyor…</p>
-      ) : (
+      <LoadState state={ls} onRetry={load} />
+      {logs && (
         <Table head={['Zaman', 'İşlem', 'Yapan']} empty="Kayıt yok.">
           {logs.map((l) => (
             <tr key={l.id}>
@@ -52,9 +54,12 @@ function NoShowPanel({ user, onClose }) {
   const [data, setData] = useState(null)
   const [note, setNote] = useState({}) // { [id]: metin }
   const { busy, message, run } = useAction()
+  const ls = useLoadState()
+  const { track } = ls
+  const load = useCallback(() => track(getUserNoShows(user.id)).then((r) => r && setData(r)), [user.id, track])
   useEffect(() => {
-    getUserNoShows(user.id).then(setData)
-  }, [user.id])
+    load()
+  }, [load])
   const noteFor = (id) => (note[id] || '').trim()
   const noteInput = (id, label) => (
     <input
@@ -73,9 +78,8 @@ function NoShowPanel({ user, onClose }) {
         <Btn variant="secondary" onClick={onClose}>Kapat</Btn>
       </div>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
-      {!data ? (
-        <p className="text-sm text-gray-500">Yükleniyor…</p>
-      ) : (
+      <LoadState state={ls} onRetry={load} />
+      {data && (
         <>
           <p className="mb-3 text-sm text-gray-700">
             Sayılan: <strong>{data.count}/{data.threshold}</strong> (son {data.window_days} gün; son kısıtlamadan sonrakiler). Mazeretli sayılan kayıt sayaçtan düşer; mevcut kısıtlama ayrıca kaldırılmalıdır.
@@ -159,7 +163,9 @@ function StaffSection({ cafeterias, onHistory }) {
   const [form, setForm] = useState({ full_name: '', email: '', cafeteria_ids: [] })
   const [editing, setEditing] = useState(null)
   const { busy, message, run } = useAction()
-  const load = useCallback(() => listUsers({ role: 'staff' }).then(setStaff), [])
+  const ls = useLoadState()
+  const { track } = ls
+  const load = useCallback(() => track(listUsers({ role: 'staff' })).then((r) => r && setStaff(r)), [track])
   useEffect(() => {
     load()
   }, [load])
@@ -201,6 +207,7 @@ function StaffSection({ cafeterias, onHistory }) {
           <span className="ml-3 text-xs text-gray-500">Parola belirlenmez; görevli e-postasına gelen kodla kendisi belirler.</span>
         </div>
       </form>
+      <LoadState state={ls} onRetry={load} />
       <Table head={['Ad', 'E-posta', 'Yemekhaneler', 'Durum', '']}>
         {staff.map((u) =>
           editing?.id === u.id ? (
@@ -241,7 +248,16 @@ function StaffSection({ cafeterias, onHistory }) {
 function StudentSection({ onHistory, onNoShows }) {
   const [q, setQ] = useState('')
   const [rows, setRows] = useState(null)
-  const search = useCallback((term) => listUsers({ role: 'student', q: term || undefined }).then(setRows), [])
+  const [searched, setSearched] = useState(false)
+  const ls = useLoadState()
+  const { track } = ls
+  const search = useCallback(
+    (term) => {
+      setSearched(true)
+      return track(listUsers({ role: 'student', q: term || undefined })).then((r) => r && setRows(r))
+    },
+    [track],
+  )
 
   return (
     <Card title="Öğrenci hesapları">
@@ -255,6 +271,7 @@ function StudentSection({ onHistory, onNoShows }) {
         <input aria-label="Öğrenci ara" placeholder="Öğrenci no veya ad" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2" />
         <Btn type="submit">Ara</Btn>
       </form>
+      {searched && <LoadState state={ls} onRetry={() => search(q.trim())} />}
       {rows && (
         <Table head={['Öğrenci no', 'Ad', 'Durum', 'Son giriş', '']} empty="Eşleşen öğrenci hesabı yok.">
           {rows.map((u) => (
@@ -274,6 +291,7 @@ function StudentSection({ onHistory, onNoShows }) {
           ))}
         </Table>
       )}
+      {rows?.length >= 100 && <p className="mt-2 text-xs text-amber-700">İlk 100 sonuç gösteriliyor; aradığınız kişi yoksa aramayı daraltın.</p>}
       <p className="mt-2 text-xs text-gray-500">Askıya alınan kullanıcının tüm oturumları anında sonlanır.</p>
     </Card>
   )
@@ -284,7 +302,8 @@ export default function UsersTab() {
   const [history, setHistory] = useState(null)
   const [noShows, setNoShows] = useState(null)
   useEffect(() => {
-    listCafeterias().then(setCafeterias)
+    // Yemekhane adları yalnızca görevli listesinde gösterim içindir; hata olursa liste yine açılır
+    listCafeterias().then(setCafeterias).catch(() => {})
   }, [])
   return (
     <>

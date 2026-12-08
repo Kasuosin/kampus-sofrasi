@@ -11,8 +11,8 @@ import {
   updateCafeteria,
 } from '../../api/admin'
 import { Alert } from '../../components/ui'
-import { Btn, Card, Input } from './common'
-import { useAction } from './helpers'
+import { Btn, Card, Input, LoadState } from './common'
+import { useAction, useLoadState } from './helpers'
 
 const hhmm = (t) => t.slice(0, 5)
 
@@ -60,7 +60,9 @@ function StaffAssignments({ cafeteria, allStaff }) {
   const [assigned, setAssigned] = useState([])
   const [pick, setPick] = useState('')
   const { busy, message, run } = useAction()
-  const load = useCallback(() => getCafeteriaStaff(cafeteria.id).then(setAssigned), [cafeteria.id])
+  const ls = useLoadState()
+  const { track } = ls
+  const load = useCallback(() => track(getCafeteriaStaff(cafeteria.id)).then((r) => r && setAssigned(r)), [cafeteria.id, track])
   useEffect(() => {
     load()
   }, [load])
@@ -69,6 +71,7 @@ function StaffAssignments({ cafeteria, allStaff }) {
   return (
     <div>
       <h4 className="mb-2 text-sm font-semibold text-gray-800">Atanmış görevliler</h4>
+      <LoadState state={ls} onRetry={load} />
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       <ul className="mb-2 space-y-1 text-sm">
         {assigned.length === 0 && <li className="text-gray-500">Atanmış görevli yok.</li>}
@@ -153,12 +156,16 @@ export default function CafeteriasTab() {
   const [form, setForm] = useState({ name: '', location: '' })
   const { busy, message, run } = useAction()
 
+  const list = useLoadState()
+  const { track: trackList } = list
   const load = useCallback(async () => {
-    const [c, s] = await Promise.all([listCafeterias(), listUsers({ role: 'staff' })])
+    const res = await trackList(Promise.all([listCafeterias(), listUsers({ role: 'staff' })]))
+    if (!res) return
+    const [c, s] = res
     // Aktif yemekhaneler üstte; pasifler (geçmiş kayıtlar için saklananlar) altta
     setItems([...c].sort((x, y) => Number(y.is_active) - Number(x.is_active) || x.name.localeCompare(y.name, 'tr')))
     setStaff(s.filter((u) => u.status === 'ACTIVE'))
-  }, [])
+  }, [trackList])
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- load() state'i await sonrasında günceller
     load()
@@ -186,6 +193,7 @@ export default function CafeteriasTab() {
       </Card>
       <Card title="Yemekhaneler">
         <p className="mb-3 text-xs text-gray-500">Yemekhaneler silinmez; geçmiş kayıtlar korunsun diye pasifleştirilir.</p>
+        <LoadState state={list} onRetry={load} />
         <ul className="space-y-3">
           {items.map((c) => (
             <CafeteriaRow key={c.id} cafeteria={c} allStaff={staff} onChanged={load} />

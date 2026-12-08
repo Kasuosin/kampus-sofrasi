@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { createDonation, createSponsor, getPool, listDonations, listSponsors } from '../../api/admin'
+import { createDonation, createSponsor, getPool, listDonations, listSponsors, PAGE_SIZE } from '../../api/admin'
 import { Alert } from '../../components/ui'
 import { formatTL } from '../../utils/format'
-import { Btn, Card, Input, Stat, Table, Td } from './common'
-import { formatDate, useAction } from './helpers'
+import { Btn, Card, Input, LoadState, Pager, Stat, Table, Td } from './common'
+import { formatDate, useAction, useLoadState } from './helpers'
 
 const EMPTY_DONATION = { sponsor_id: '', meal_count: '', amount_tl: '', donated_on: '', note: '' }
 
@@ -12,17 +12,22 @@ export default function PoolTab() {
   const [pool, setPool] = useState(null)
   const [sponsors, setSponsors] = useState([])
   const [donations, setDonations] = useState([])
+  const [donationOffset, setDonationOffset] = useState(0)
   const [sponsor, setSponsor] = useState({ name: '', type: 'CORPORATE', is_anonymous: false, contact_note: '' })
   const [donation, setDonation] = useState(EMPTY_DONATION)
   const sponsorAction = useAction()
   const donationAction = useAction()
 
+  const ls = useLoadState()
+  const { track } = ls
   const load = useCallback(async () => {
-    const [p, s, d] = await Promise.all([getPool(), listSponsors(), listDonations()])
+    const res = await track(Promise.all([getPool(), listSponsors(), listDonations(donationOffset)]))
+    if (!res) return
+    const [p, s, d] = res
     setPool(p)
     setSponsors(s)
     setDonations(d)
-  }, [])
+  }, [donationOffset, track])
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- load() state'i await sonrasında günceller
@@ -58,6 +63,7 @@ export default function PoolTab() {
 
   return (
     <>
+      <LoadState state={ls} onRetry={load} />
       {pool && (
         <div className="mb-6 grid grid-cols-3 gap-3" data-testid="pool-stats">
           <Stat label="Kullanılabilir" value={pool.available} />
@@ -100,6 +106,7 @@ export default function PoolTab() {
             </tr>
           ))}
         </Table>
+        <Pager offset={donationOffset} pageSize={PAGE_SIZE} count={donations.length} onChange={setDonationOffset} />
       </Card>
 
       <Card title="Sponsorlar">

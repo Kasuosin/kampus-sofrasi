@@ -8,11 +8,27 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 
 | Doküman bilgisi | |
 |---|---|
-| Sürüm | **v2.5** (S5 sprinti sonu) |
-| Durum | Taslak – ekip onayına açık |
-| Son güncelleme | 07.12.2026 |
+| Sürüm | **v3.0** (S6 sprinti sonu – final) |
+| Durum | Final taslak – ekip ve danışman onayına açık (S0–S6 tamamlandı; açık konular: [bilinen-sorunlar.md](bilinen-sorunlar.md)) |
+| Son güncelleme | 08.12.2026 |
 | Kaynak | `docs/source/PROJECT_DOCUMENTATION.md.pdf` (v1.0, değiştirilmeden saklanır) |
 | Uygulama alanı | Dokuz Eylül Üniversitesi (DEÜ) |
+
+### Belge dizini (S6)
+
+| Belge | İçerik |
+|---|---|
+| [`../README.md`](../README.md) | Kısa tanıtım, hızlı başlangıç, doğrulama komutları |
+| [`kurulum-rehberi.md`](kurulum-rehberi.md) | Temiz ortamda doğrulanmış kurulum, üretim kontrol listesi, sık sorunlar |
+| [`kullanici-rehberi.md`](kullanici-rehberi.md) | Öğrenci ve yemekhane görevlisi rehberi |
+| [`yonetici-rehberi.md`](yonetici-rehberi.md) | Yönetim paneli, raporlar, ayarlar, CSV, gizlilik |
+| [`api.md`](api.md) + [`openapi.json`](openapi.json) | 64 uç noktalı API dokümantasyonu (**koddan üretilir**) |
+| [`veritabani-semasi.md`](veritabani-semasi.md) | 18 tablonun sütun, kısıt ve indeksleri + ER diyagramı (**koddan üretilir**) |
+| [`test-raporu.md`](test-raporu.md) | S6 final test raporu (pytest, Postman, görsel, güvenlik, performans, temiz kurulum) |
+| [`bilinen-sorunlar.md`](bilinen-sorunlar.md) | Açık ve çözülen sorunlar, varsayımlar |
+| [`sunum-ozeti.md`](sunum-ozeti.md) | Danışmana sunulabilecek proje özeti (gerçekleşen / planlanan ayrımıyla) |
+| [`ai-development-log.md`](ai-development-log.md) | Gerçekten kullanılan YZ, MCP ve Skill araçlarının kaydı |
+| [`jira-import.csv`](jira-import.csv) | Jira'ya içe aktarılacak 46 görev |
 
 ### Bu doküman nasıl okunmalı?
 
@@ -767,12 +783,25 @@ Tüm limitler veritabanındaki `system_settings` tablosundan okunur. Yönetici p
 | `reservation_create` | `POST /reservations` | 30 / 1 dk |
 | `support_claim` | `POST /support/claims` | 20 / 1 dk |
 | `delivery_verify` | `POST /staff/deliveries/verify` | 120 / 1 dk (yoğun servis) |
+| `auth_refresh` (S6) | `POST /auth/refresh` | 600 / 1 dk — her sayfa açılışı bir refresh yapar ve kampüs ağı IP paylaştırır; yalnızca yük amaçlı kötüye kullanıma karşı |
+| `admin_reports` (S6) | `GET /admin/reports`, `GET /admin/reports.csv` | 30 / 1 dk (ağır sorgular) |
 
 - Sayaçlar uygulama sürecinin belleğindedir; ek altyapı (Redis vb.) eklenmedi. **Sınırlılık:** birden fazla süreç/sunucu çalışırsa her biri ayrı sayar; üretimde ters vekil sunucuda (ör. Nginx `limit_req`) da sınır uygulanmalıdır.
 - `X-Forwarded-For` başlığına **varsayılan olarak güvenilmez** (doğrudan erişimde sahtelenebilir). Uygulama güvenilir bir ters vekil arkasındaysa `TRUST_PROXY_HEADERS=true` yapılır.
 - Engelleme dönemi başladığında **bir kez** `RATE_LIMITED` işlem kaydı yazılır (IP ve kova); kayıtlar sel gibi büyümez.
 
 **Şüpheli işlem kayıtları (S5).** Yönetici "İşlem geçmişi"nde *Yalnızca şüpheli işlemler* filtresiyle şunları görür: `RATE_LIMITED`, `LOGIN_LOCKED`, `REFRESH_TOKEN_REUSE`, `SUSPICIOUS_QR_SCANNING` (görevli 5 dk'da 30 hatalı okutma sınırına ulaştığında, pencere başına bir kez), `RESTRICTION_APPLIED`.
+
+**S6 güvenlik denetimi (OWASP API Top 10 odaklı; ayrıntı: [test-raporu.md §4](test-raporu.md)):**
+
+| Bulgu | Düzeltme |
+|---|---|
+| Beklenmeyen hatalar ve bilinmeyen adresler standart biçim dışında yanıt veriyordu | 404/405/500 de `{detail, code}` biçiminde ve Türkçe; 500 yanıtı iç bilgi (SQL, yığın) içermez, ayrıntı yalnızca sunucu loguna yazılır |
+| Herkese açık `/health/db` PostgreSQL sürümünü veriyordu | Sürüm ve saat dilimi yalnızca `DEBUG=true` iken |
+| Kullanıcı aramasında `%`/`_` joker karakter olarak yorumlanıyordu | Düz metin olarak aranıyor (`ESCAPE`) |
+| Üretimde hız sınırı kapatılabiliyor, CORS'a HTTPS olmayan adres yazılabiliyordu | Üretim korumalarına eklendi (uygulama açılmaz) |
+| Refresh ve rapor uçlarında hız sınırı yoktu | Eklendi; refresh için ilk denenen 60/dk sınırının **normal kullanımda oturumları düşürdüğü** görsel testte bulundu ve 600/dk yapıldı |
+| Yetki kontrolü uç nokta bazında elle test ediliyordu | **Otomatik yetki matrisi:** 64 uç nokta OpenAPI'den okunur; oturumsuz/geçersiz token 401, yetkisiz rol 403 (110 test). Sınıflandırılmamış yeni uç nokta testi kırar |
 
 **Mevcut güvenlik önlemlerinin S5 gözden geçirmesi:** Rezervasyon (öğrenci satırı kilidi + günlük/aktif limit + no-show kısıtlaması + IP sınırı), QR (tek kullanım, HMAC, görevli başına hatalı okutma sınırı + şüpheli kayıt + IP sınırı), kimlik (hesap kilidi + kod deneme sınırı + IP sınırı) katmanlı hâle getirildi. Yeni yönetici uçlarının tamamı yönetici rolü ister (pytest ve Postman ile 403 doğrulandı). `npm install` sonrası `npm audit`: 0 açık. Kalan riskler §23.8'de.
 
@@ -884,6 +913,7 @@ Yönetici aylık raporda tesis bazında artan, rezerve edilen ve teslim edilen p
 | HTTP istemcisi | axios | 1.22 | API çağrıları |
 | QR | qrcode.react, html5-qrcode | 4.2 / 2.3.9 | QR gösterme (SVG) ve kamera ile okuma. Okuma kodu yalnızca görevli teslimat sekmesinde yüklenir (ayrı paket) |
 | Grafik | Recharts | 3.11 | Yönetici raporları (yalnızca Raporlar sekmesinde yüklenir; S5) |
+| Tarayıcı testi (geliştirme aracı) | playwright-core + Microsoft Edge (headless) | — | Görsel kabul/regresyon testleri (S2–S6). **Projeye bağımlılık olarak eklenmedi**; betikler geçici klasörde tutuldu (B11) |
 | Veritabanı | PostgreSQL (Docker) | 16.16 | Ana veritabanı |
 | Konteyner | Docker / Docker Compose | 29.10 | Veritabanı ortamı |
 | Backend testleri | pytest, httpx | 9.2 / 0.29 | Birim ve entegrasyon testleri |
@@ -1064,6 +1094,8 @@ erDiagram
 | `audit_logs` ✅ | id (BIGINT identity), actor_id → users (NULL = sistem), action, entity_type, entity_id, details (JSONB), ip_address, created_at | Yalnızca ekleme yapılır. INDEX (entity_type, entity_id), INDEX (created_at) |
 | `system_settings` ✅ | key (PK), value (JSONB), updated_by → users, updated_at | 10 varsayılan değer migration'larla eklenir (bkz. §10.1; S5: `statement_retention_days`). Her anahtarın tipi ve geçerli aralığı kodda tanımlıdır; geçersiz değer reddedilir |
 
+> **S6:** Tüm tabloların güncel ve koddan üretilmiş ayrıntısı (sütun türleri, kısıtlar, indeksler, ER diyagramı): [`veritabani-semasi.md`](veritabani-semasi.md). S6 migration'ı (`0aac37d956c9`) rapor sorguları için iki indeks ekler: `reservations(status, picked_up_at)`, `suspended_meal_claims(status, used_at)`.
+
 ### 15.3. Migration Stratejisi
 
 - Her şema değişikliği bir Alembic migration'ıdır. Veritabanına elle DDL uygulanmaz.
@@ -1101,11 +1133,15 @@ Taban yol: `/api/v1`. Tüm yanıtlar JSON. Kimlik doğrulama `Authorization: Bea
 
 Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesinde (`/docs`, yalnızca geliştirmede) ve Postman koleksiyonunda tutulur.
 
+> **S6:** Tüm uç noktaların koddan üretilmiş güncel listesi (rol, sorgu parametreleri, gövde alanları, açıklama): [`api.md`](api.md); makinece okunabilir şema: [`openapi.json`](openapi.json). Başvuru, bağış, kullanıcı ve işlem geçmişi listeleri `limit`/`offset` ile sayfalanır.
+
 ---
 
 ## 17. Ekip Görev Dağılımı
 
 > ⚠️ **VARSAYIM:** Ekip üyeleri ve sayısı **henüz kesinleşmemiştir**. Aşağıdaki dağılım **4 kişilik** bir ekip varsayımıyla hazırlanmıştır. İsimler kesinleştiğinde bu tablo güncellenecektir.
+>
+> **Gerçekleşen durum (S6):** S0–S6'daki kod, test ve dokümanlar, ekip kesinleşmeden proje sahibinin kararlarıyla ve yapay zekâ asistanı (Claude Code) kullanılarak hazırlandı (bkz. §25). Aşağıdaki tablo **planlanan** rol dağılımıdır; gerçek görev dağılımı ve kod incelemesi ekip kurulduğunda yapılmalıdır.
 
 | Rol | Kişi | Ana sorumluluklar |
 |---|---|---|
@@ -1291,11 +1327,34 @@ Ayrıntılı istek ve yanıt şemaları FastAPI'nin ürettiği OpenAPI belgesind
 | YDA-40 Suistimal ve istatistik doğruluk testleri | ✅ Tamamlandı | 31 yeni pytest testi |
 | *(S5'e eklendi)* IP hız sınırı, güvenlik başlıkları, KVKK anonimleştirme işi | ✅ Tamamlandı | Plan S6 idi (B2, B21); ekip S5 kapsamına aldı |
 | *(S5'e eklendi)* Öğrenci no-show uyarısı | ✅ Tamamlandı | Ana sayfada sürekli görünür |
+| YDA-41 Postman/Newman | ✅ Tamamlandı | 96 istek, 174/174 kontrol; tek komutla (README) |
+| YDA-42 Güvenlik gözden geçirmesi (OWASP API Top 10) | ✅ Tamamlandı | Yetki matrisi (110 test), 19 güvenlik testi, 6 düzeltme (§10.3) |
+| YDA-43 Erişilebilirlik ve mobil uyumluluk | 🟡 Kısmen | Tüm sayfalar mobil/masaüstünde taşmasız (görsel test); ekran okuyucu ve klavye testi **yapılmadı** |
+| YDA-44 Hata düzeltme ve regresyon | ✅ Tamamlandı | S2–S6 görsel regresyon 201/201; 10 düzeltme (test-raporu §5) |
+| YDA-45 Final doküman, MCP/Skills ve YZ raporu | ✅ Tamamlandı | Rehberler, API/şema (koddan üretilen), test raporu, bilinen sorunlar, sunum özeti |
+| YDA-46 Demo hazırlığı ve sunum | 🟡 Hazırlık tamam | Sunum özeti ve demo akışı hazır (`sunum-ozeti.md`); sunumun yapılması ekipte |
+| *(S6'ya eklendi)* Performans (indeksler, sayfalama, N+1 testleri) ve temiz ortam kurulum testi | ✅ Tamamlandı | test-raporu §6–7 |
+
+### 19.2. Sprint Sonuçları (özet)
+
+| Sprint | Hedef | Sonuç | Commit | pytest | Postman |
+|---|---|---|---|---|---|
+| S0 | Analiz, mimari, iskelet | ✅ | `8206646` | sağlık | 5/5 |
+| S1 | Öğrenci kayıt ve doğrulama | ✅ | `3936864` | 66 | 31/31 |
+| S2 | Dinamik rezervasyon (+ parola sıfırlama) | ✅ | `c1ab3d4` | 145 | 79/79 |
+| S3 | QR teslimat + görevli paneli | ✅ | `a1a9ce5` | 174 | 102/102 |
+| S4 | Askıda Öğün + yönetici paneli | ✅ | `5cd3e13` | 218 | 128/128 |
+| S5 | No-show, raporlama, suistimal, KVKK | ✅ | `90e9fbf` | 249 | 161/161 |
+| S6 | Test, güvenlik, performans, final doküman | ✅ (YDA-43 kısmen, YDA-46 ekipte) | S6 commit'i | 384 | 174/174 |
+
+Jira'ya aktarım (YDA-7) ve kod incelemesi ekip kurulduğunda yapılacaktır; görevlerin durumu §19.1'dedir.
 
 ---
 
 ## 20. Zaman Çizelgesi
 
+> **Gerçekleşen (S6 notu):** Yapay zekâ destekli geliştirme sayesinde S0–S6'nın uygulaması 07–08.12.2026 tarihlerinde tamamlandı. Aşağıdaki takvim **4 kişilik ekip için planlanan** takvimdir ve ekip kurulduğunda (inceleme, pilot, sunum) yeniden düzenlenmelidir.
+>
 > ⚠️ **VARSAYIM:** Tarihler 07.12.2026 başlangıcı ve 2 haftalık sprint varsayımına dayanır. Toplam süre yaklaşık **13 haftadır**. Gerçek teslim tarihi kesinleştiğinde güncellenecektir.
 
 ```mermaid
@@ -1590,6 +1649,25 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 | B30 | Postman ve görsel test, geliştirme veritabanına "[Görsel test]" ilanları ve sahte kayıtlar ekler | Yalnızca yerel geliştirme verisi | Gerekirse veritabanı sıfırlanıp seed çalıştırılır |
 | B4, B6, B13, B14, B19, B20, B22, B23 | Önceki sprintlerden devam (hesap kilidinin kötüye kullanımı, e-posta uzantısı teyidi, telefon kamerası, html5-qrcode bakımı, servis saatleri vb.) | — | — |
 
+### 23.9. S6 (Final) Test Sonuçları
+
+Ayrıntılı rapor: [`test-raporu.md`](test-raporu.md) · Tüm açık sorunlar: [`bilinen-sorunlar.md`](bilinen-sorunlar.md)
+
+| Test | Sonuç |
+|---|---|
+| pytest | **384/384** (S1–S5'in 249 testi dahil; 135 yeni: yetki matrisi 110, güvenlik 19, performans 5, sağlık 1) |
+| Eşzamanlılık | 14 test × 10 tekrar, kararlı |
+| Postman (Newman) | **96 istek, 174/174**; art arda iki kez |
+| Görsel test (Edge) | **201/201** (S6 tüm rotalar 94, hata durumları 13, S2 21, S3 19, S4 24, S5 30) |
+| Migration | 7 migration; S6 migration'ı ileri/geri; `alembic check` temiz |
+| Performans | 262.800 rezervasyonluk sahte veriyle 1 yıllık rapor ~255 ms, 15 sorgu; N+1 yok |
+| Temiz ortam kurulumu | Boş klasör + boş veritabanından kurulum, seed, 384 test, lint, build, çalışan sunucu: başarılı |
+| Gizli bilgi taraması | Tüm Git geçmişinde `.env` veya gizli değer yok |
+
+**Bilerek değiştirilen önceki test:** S0'daki `/health/db` testi, sürüm bilgisinin yalnızca geliştirme modunda döndüğünü (ve üretimde dönmediğini) doğrulayacak şekilde ikiye ayrıldı.
+
+**Teslim edilebilirlik değerlendirmesi:** Proje, **akademik teslim ve demo için teslim edilebilir** durumdadır: tüm planlanan özellikler uygulanmış, testleri geçmekte ve temiz ortamda kurulabilmektedir. **Gerçek kullanıma (pilot) geçiş için hazır değildir**: onaylı KVKK aydınlatma metni (B35), e-posta uzantısının teyidi (B6), üretim kurulumu (B34), telefon kamerası ve yük testi (B13, B38) tamamlanmalıdır.
+
 ---
 
 ## 24. MCP ve Skills Kullanımı
@@ -1601,15 +1679,15 @@ Testler geliştirme veritabanından **ayrı** bir test veritabanında (`yemek_da
 - **MCP (Model Context Protocol) sunucusu:** Yapay zekâ asistanına dış sistemlere (ör. Jira, GitHub, veritabanı) erişim sağlayan bağlantı.
 - **Skill:** Yapay zekâ asistanına belirli bir iş türü için (ör. PDF işleme, kod incelemesi) yüklenen hazır talimat paketi.
 
-### 24.2. Kullanım Durumu (S5 sonu, 07.12.2026)
+### 24.2. Kullanım Durumu (proje sonu – S6, 08.12.2026)
 
 | Tür | Kullanılan | Açıklama |
 |---|---|---|
-| MCP sunucusu | **Kullanılmadı** | S0–S5 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
+| MCP sunucusu | **Kullanılmadı** | S0–S6 boyunca hiçbir MCP sunucusu çağrılmadı. Jira için MCP bağlantısı olmadığından sprint planı CSV olarak hazırlandı |
 | Skill | **1 kez çağrıldı, kullanılamadı** | S2'de görsel test için `claude-in-chrome` Skill'i çağrıldı; kullanıcı Chrome eklentisini kurmamayı tercih ettiği için **hiçbir tarayıcı işlemi bu Skill ile yapılmadı**. S0, S1, S3 ve S4'te Skill kullanılmadı. Görsel testler Playwright + Microsoft Edge ile yapıldı (bkz. §25) |
 | Skill | **`dataviz` (S5, kullanıldı)** | Grafik kodu yazılmadan önce yüklendi. Ondan alınanlar: grafik türü seçimi (zaman serisi için yığılmış çubuk, karşılaştırma için yatay çubuk, tek sayılar için özet kutusu), tek eksen kuralı, sabit seri renkleri, lejant + tablo görünümü zorunluluğu, işaret ölçüleri. Skill'in **renk doğrulayıcı betiği** (`validate_palette.js`) iki renk çifti için çalıştırıldı (mavi/turuncu ve mavi/su yeşili: renk körlüğü ayrımı ΔE 26,6 ve 22,2, normal görüş 35,2 ve 23,0 → geçti; ikincil rengin beyaz zemindeki kontrastı 3:1'in altında → uyarı, bu yüzden her grafiğe tablo görünümü ve lejant eklendi). Koyu tema uygulamada olmadığı için koyu mod doğrulaması yapılmadı |
 
-Proje boyunca bir MCP sunucusu veya Skill kullanılırsa, ne için kullanıldığı ve ne ürettiğiyle birlikte bu tabloya ve kullanım kaydına eklenecektir. Nihai liste proje sonunda kayıtlara dayanarak hazırlanacaktır.
+**Nihai liste (S6):** Projede gerçekten kullanılan tek Skill **`dataviz`**'dir (S5, grafik tasarımı ve renk doğrulaması). `claude-in-chrome` Skill'i S2'de bir kez çağrılmış ancak kullanıcı eklentiyi kurmadığı için **hiçbir işlem yapılmamıştır**. S6'da Skill veya MCP kullanılmadı. Hiçbir MCP sunucusu kullanılmadı. Kaynak: [`ai-development-log.md`](ai-development-log.md).
 
 ---
 
@@ -1716,6 +1794,10 @@ Dinamik Yemek İsrafı ve Askıda Öğün Ağı, gıda israfı ile öğrencileri
 | A34 | Önlenen israf (v2.5) | Tek "tahmini kg" | Ölçülmüş ve tahmini kg ayrı; yalnızca teslim edilen indirimli porsiyon; askıda öğün hariç | Ekip notu: tartım verisiyle tahmin karıştırılmasın (S5) |
 | A35 | PDF rapor (v2.5) | Belirtilmemiş | Tarayıcı yazdırma ile PDF; sunucu PDF kütüphanesi yok | Gereksiz bağımlılıktan kaçınma (S5) |
 | A36 | IP hız sınırı ve anonimleştirme işi (v2.5) | S6 / tanımsız | S5'te uygulandı | Ekip S5 kapsamına aldı |
+| A37 | `/health/db` yanıtı (v3.0) | Sürüm ve saat dilimi | Yalnızca `DEBUG=true` iken | Bilgi sızıntısı (S6 güvenlik denetimi) |
+| A38 | Hata yanıtı biçimi (v3.0) | Yalnızca uygulama hataları | 404/405/500 dahil tümü `{detail, code}` | Tutarlılık, sızıntı önleme (S6) |
+| A39 | Yönetici listeleri (v3.0) | Sabit üst sınır (sessiz kesme) | `limit`/`offset` sayfalama + arayüzde sayfa düğmeleri | Veri büyüdükçe kayıp görünmemesi (S6) |
+| A40 | Görevli paneli sekmesi (v3.0) | Bellekte | Adreste (`?sekme=`) | Yenilemede korunur; yönetici paneliyle tutarlı (S6) |
 
 ## Ek B: v1.0 İçindekiler Eşlemesi
 

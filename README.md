@@ -2,7 +2,17 @@
 
 Dokuz Eylül Üniversitesi yemekhanelerinde gün sonunda artan yemekleri doğrulanmış öğrencilere **%60 indirimle** ulaştıran ve ihtiyaç sahibi öğrencilere **Askıda Öğün** desteği sağlayan bir sosyal fayda platformu.
 
-📄 Ayrıntılı gereksinimler, mimari, veritabanı tasarımı ve sprint planı: [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md)
+**Durum (08.12.2026):** S0–S6 tamamlandı. Akademik teslim ve demo için hazır; gerçek kullanıma (pilot) geçiş için açık konular [`docs/bilinen-sorunlar.md`](docs/bilinen-sorunlar.md) dosyasındadır. Geliştirme ve testlerde yalnızca **sahte** veri kullanılmıştır.
+
+| Belge | İçerik |
+|---|---|
+| [PROJECT_DOCUMENTATION.md](docs/PROJECT_DOCUMENTATION.md) | Gereksinimler, mimari, iş kuralları, güvenlik/KVKK, sprint planı ve sonuçları, maliyet ve sürdürülebilirlik |
+| [kurulum-rehberi.md](docs/kurulum-rehberi.md) | Ayrıntılı kurulum (temiz ortamda doğrulandı), üretim kontrol listesi |
+| [kullanici-rehberi.md](docs/kullanici-rehberi.md) · [yonetici-rehberi.md](docs/yonetici-rehberi.md) | Öğrenci, görevli ve yönetici rehberleri |
+| [api.md](docs/api.md) · [veritabani-semasi.md](docs/veritabani-semasi.md) | API ve veritabanı şeması (koddan üretilir: `cd backend && python -m scripts.generate_docs`) |
+| [test-raporu.md](docs/test-raporu.md) · [bilinen-sorunlar.md](docs/bilinen-sorunlar.md) | Final test raporu ve bilinen sorunlar |
+| [sunum-ozeti.md](docs/sunum-ozeti.md) | Proje özeti ve demo akışı |
+| [ai-development-log.md](docs/ai-development-log.md) | Gerçekten kullanılan YZ / MCP / Skill araçları |
 
 | Katman | Teknoloji |
 |---|---|
@@ -34,7 +44,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 alembic upgrade head
-python -m scripts.seed                       # SAHTE örnek veri: 1 yönetici, 1 görevli, 20 öğrenci
+python -m scripts.seed                       # SAHTE örnek veri: 1 yönetici, 1 görevli, 3 yemekhane, 60 öğrenci
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 # 4) Frontend (yeni terminal)
@@ -61,15 +71,15 @@ npm run dev                                  # http://localhost:5173
 
 **Görevli hesabı:** Yönetici panelinde "Kullanıcılar" sekmesinden oluşturulur. Parola belirlenmez; görevli giriş sayfasındaki "Parolamı unuttum" ile e-postasına gelen kodla kendi parolasını belirler.
 
-**Zamanlayıcı:** Backend başlarken APScheduler da başlar (her 60 sn: süresi dolan rezervasyonları iptal eder, teslim süresi biten ilanları kapatır). Kapatmak için `SCHEDULER_ENABLED=false`.
+**Zamanlayıcı:** Backend başlarken APScheduler da başlar (her 60 sn: süresi dolan rezervasyon ve öğün kodlarını kapatır, teslim süresi biten ilanları kapatır, süresi dolan onayları pasifleştirir, no-show kısıtlamalarını uygular, saklama süresi dolan başvuru gerekçelerini anonimleştirir). Kapatmak için `SCHEDULER_ENABLED=false`.
 
 ## Doğrulama
 
 | Komut | Beklenen |
 |---|---|
 | `curl http://127.0.0.1:8000/api/v1/health` | `{"status":"ok"}` |
-| `curl http://127.0.0.1:8000/api/v1/health/db` | PostgreSQL sürümü ve `UTC` |
-| `cd backend && pytest` | Tüm testler geçer (ayrı `<db>_test` veritabanı otomatik oluşturulur) |
+| `curl http://127.0.0.1:8000/api/v1/health/db` | `status: ok` (sürüm ve `UTC` yalnızca `DEBUG=true` iken) |
+| `cd backend && pytest` | 384 test geçer (ayrı `<db>_test` veritabanı otomatik oluşturulur) |
 | `cd backend && alembic check` | `No new upgrade operations detected.` |
 | `cd backend && ruff check app tests alembic scripts` | Temiz |
 | `cd frontend && npm run lint && npm run build` | Temiz / başarılı |
@@ -90,7 +100,7 @@ npx newman run postman/YemekDayanisma.postman_collection.json -e postman/local.p
 backend/    FastAPI uygulaması (app/), Alembic migration'ları, pytest testleri
 frontend/   React + Vite + Tailwind arayüzü
 postman/    API test koleksiyonu
-docs/       Proje dokümantasyonu, Jira içe aktarma dosyası, YZ kullanım kaydı, orijinal PDF
+docs/       Proje dokümantasyonu, rehberler, API/şema, test raporu, Jira içe aktarma dosyası, YZ kullanım kaydı, orijinal PDF
 ```
 
 ## Katkı Kuralları

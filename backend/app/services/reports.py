@@ -74,6 +74,8 @@ def validate(p: ReportParams) -> tuple[datetime, datetime]:
 def _bucket(col, granularity: str):
     # Sabitler SQL'e doğrudan yazılır (parametre olsalar GROUP BY eşleşmez); granularity beyaz
     # listeden gelir, kullanıcı girdisi SQL'e ulaşmaz.
+    if granularity not in GRANULARITIES:  # savunma: SQL'e yalnızca beyaz listedeki değer yazılır
+        raise ValueError(granularity)
     local = func.timezone(literal_column("'Europe/Istanbul'"), col)
     return cast(func.date_trunc(literal_column(f"'{granularity}'"), local), Date)
 
