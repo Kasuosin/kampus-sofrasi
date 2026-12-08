@@ -1,0 +1,51 @@
+# Render Blueprint: Kampüs Sofrası backend (demo/sunum ortamı)
+# Kurulum: Render paneli → New → Blueprint → bu depo. "sync: false" değerleri kurulumda panelde
+# elle girilir ve Git'e YAZILMAZ. Veritabanı Neon'dadır (DATABASE_URL).
+services:
+  - type: web
+    name: kampus-sofrasi-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Her açılışta bekleyen veritabanı göçleri uygulanır
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.0
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      # Tarayıcı backend'e Vercel üzerinden (/api yönlendirmesi) ulaşır
+      - key: CORS_ORIGINS
+        value: https://kampus-sofrasi.vercel.app
+      - key: COOKIE_SECURE
+        value: "true"
+      # Vercel ve Render vekil sunucuları arkasında gerçek istemci IP'si X-Forwarded-For'dadır
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: UNIVERSITY_EMAIL_DOMAIN
+        value: ogr.deu.edu.tr
+      - key: EMAIL_BACKEND
+        value: smtp
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_STARTTLS
+        value: "true"
+      - key: EMAIL_FROM
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
