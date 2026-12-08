@@ -301,7 +301,7 @@ function ReportBody({ data, gran, cafeName, params, csv }) {
 
       {/* Yazdırma başlığı (yalnızca çıktıda) */}
       <div className="mb-4 hidden print:block">
-        <h1 className="text-xl font-bold">Dinamik Yemek İsrafı ve Askıda Öğün Ağı – Dönem Raporu</h1>
+        <h1 className="text-xl font-bold">Kampüs Sofrası – Dönem Raporu</h1>
         <p className="text-sm">
           {rangeText} · {cafeName} · {granText} bazında
         </p>

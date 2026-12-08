@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Dinamik Yemek İsrafı ve Askıda Öğün Ağı",
+    "title": "Kampüs Sofrası",
     "version": "0.3.0"
   },
   "paths": {

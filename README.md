@@ -1,4 +1,6 @@
-# Dinamik Yemek İsrafı ve Askıda Öğün Ağı
+# Kampüs Sofrası
+
+> Dinamik Yemek İsrafı ve Askıda Öğün Ağı
 
 Dokuz Eylül Üniversitesi yemekhanelerinde gün sonunda artan yemekleri doğrulanmış öğrencilere **%60 indirimle** ulaştıran ve ihtiyaç sahibi öğrencilere **Askıda Öğün** desteği sağlayan bir sosyal fayda platformu.
 
@@ -59,11 +61,11 @@ npm run dev                                  # http://localhost:5173
 
 | Kullanıcı | Giriş | Parola |
 |---|---|---|
-| Yönetici | `admin@example.edu.tr` | `backend/.env` → `SEED_ADMIN_PASSWORD` (boşsa seed betiği rastgele üretip bir kez yazdırır) |
-| Görevli | `gorevli@example.edu.tr` (seed ile "Örnek Merkez Yemekhanesi"ne atanır) | `backend/.env` → `SEED_STAFF_PASSWORD` |
+| Yönetici (Şimal Yaren Akdağ) | `admin@example.edu.tr` | `backend/.env` → `SEED_ADMIN_PASSWORD` (boşsa seed betiği rastgele üretip bir kez yazdırır) |
+| Görevli (Selin Ervanur Özdoğan) | `gorevli@example.edu.tr` (seed ile "Örnek Merkez Yemekhanesi"ne atanır) | `backend/.env` → `SEED_STAFF_PASSWORD` |
 | Öğrenci | Önce http://localhost:5173/kayit üzerinden kayıt olun (ör. `9990000001`) | Doğrulama kodu **backend konsoluna** yazılır (`EMAIL_BACKEND=console`) |
 
-Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır ve **tamamen sahtedir**. `9990000020` pasif öğrencidir; kayıt olamaz. Yemekhane adları da **örnektir** (gerçek DEÜ yemekhane adları kesinleşmedi).
+Örnek öğrenciler `backend/scripts/sample_students.csv` dosyasındadır. Numaralar ve e-postalar **sahtedir**; `9990000001` numarası demo için proje ekibinden Utku Balcıoğlu adına ayrılmıştır, diğer adlar uydurmadır. `9990000020` pasif öğrencidir; kayıt olamaz. Yemekhane adları da **örnektir** (gerçek DEÜ yemekhane adları kesinleşmedi).
 
 **Deneme akışı:** Görevli olarak giriş yapıp "İlanlar" sekmesinden kalan porsiyon ilanı açın → başka bir tarayıcı/gizli pencerede öğrenci olarak giriş yapıp rezerve edin → öğrencinin ekranındaki QR'ı görevli panelindeki "QR ile teslimat" sekmesinde bilgisayar kamerasıyla okutun ya da QR'ın altındaki 8 karakterlik kodu elle girin. Kamera yalnızca `localhost` veya HTTPS üzerinde çalışır (telefonla deneme için HTTPS gerekir). Parolasını unutan kullanıcı giriş sayfasındaki "Parolamı unuttum" bağlantısını kullanır (kod yine backend konsoluna yazılır).
 

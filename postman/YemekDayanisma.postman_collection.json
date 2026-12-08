@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Yemek Dayanışma API",
-    "description": "Dinamik Yemek İsrafı ve Askıda Öğün Ağı – API testleri.\n\nOrtam: postman/local.postman_environment.json. `adminPassword` değerini dosyaya YAZMAYIN; Postman'da yerel olarak girin veya Newman ile `--env-var adminPassword=...` verin.\n\nNot: Öğrenci kaydının tam akışı (e-postadaki kodla doğrulama) Postman'da otomatik test edilemez; pytest'te test edilir (backend/tests/test_registration.py).",
+    "name": "Kampüs Sofrası API",
+    "description": "Kampüs Sofrası – API testleri.\n\nOrtam: postman/local.postman_environment.json. `adminPassword` değerini dosyaya YAZMAYIN; Postman'da yerel olarak girin veya Newman ile `--env-var adminPassword=...` verin.\n\nNot: Öğrenci kaydının tam akışı (e-postadaki kodla doğrulama) Postman'da otomatik test edilemez; pytest'te test edilir (backend/tests/test_registration.py).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

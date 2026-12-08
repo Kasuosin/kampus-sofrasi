@@ -1,10 +1,10 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Marka renkleri: yemek/dayanışma teması */
-  --color-brand-50: #f0fdf4;
-  --color-brand-100: #dcfce7;
-  --color-brand-500: #16a34a;
-  --color-brand-600: #15803d;
-  --color-brand-700: #166534;
+  /* Marka renkleri: lacivert (DEÜ kurumsal) */
+  --color-brand-50: #eef2fa;
+  --color-brand-100: #d9e2f3;
+  --color-brand-500: #1e40af;
+  --color-brand-600: #1e3a8a;
+  --color-brand-700: #172554;
 }

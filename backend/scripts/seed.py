@@ -88,14 +88,14 @@ def main() -> None:
             db,
             UserRole.ADMIN,
             _env("SEED_ADMIN_EMAIL") or "admin@example.edu.tr",
-            "Örnek Yönetici",
+            "Şimal Yaren Akdağ",
             "SEED_ADMIN_PASSWORD",
         )
         staff = ensure_user(
             db,
             UserRole.STAFF,
             _env("SEED_STAFF_EMAIL") or "gorevli@example.edu.tr",
-            "Örnek Görevli",
+            "Selin Ervanur Özdoğan",
             "SEED_STAFF_PASSWORD",
         )
         # ÖRNEK yemekhaneler: gerçek DEÜ yemekhane adları henüz kesinleşmedi

@@ -1,4 +1,4 @@
-# Dinamik Yemek İsrafı ve Askıda Öğün Ağı
+# Kampüs Sofrası — Dinamik Yemek İsrafı ve Askıda Öğün Ağı
 
 > İsraf edilen her öğün, bir öğrencinin ulaşamadığı fırsattır. Teknolojiyle yemeği kurtar, dayanışmayı büyüt.
 
@@ -79,6 +79,8 @@ Sosyal Fayda • Gıda İsrafını Önleme • Dijital Dayanışma
 Kampüs ve Şehir İçi Dinamik Yemek İsrafı & Askıda Öğün Ağı
 
 > **Güncelleme (v2.0):** Proje adı **"Dinamik Yemek İsrafı ve Askıda Öğün Ağı"** olarak kesinleşmiştir. İlk sürümün kapsamı DEÜ yemekhaneleridir. "Şehir içi" işletmeler gelecek sürümlere bırakılmıştır (bkz. §26).
+
+> **Güncelleme (08.12.2026):** Sistemin kullanıcıya görünen adı **"Kampüs Sofrası"** olarak değiştirilmiştir. "Dinamik Yemek İsrafı ve Askıda Öğün Ağı" proje tanımı olarak kullanılmaya devam eder.
 
 ### 1.2. Proje Tanımı
 

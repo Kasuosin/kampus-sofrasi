@@ -402,7 +402,7 @@ def to_csv(r: dict) -> str:
     out = io.StringIO()
     w = csv.writer(out, delimiter=";", lineterminator="\r\n")
     p = r["params"]
-    w.writerow(["Dinamik Yemek İsrafı ve Askıda Öğün Ağı – Rapor"])
+    w.writerow(["Kampüs Sofrası – Rapor"])
     w.writerow(["Dönem", f"{p['from']} – {p['to']}", "Gruplama", p["granularity"]])
     w.writerow([])
     w.writerow(["ÖZET", "Değer"])

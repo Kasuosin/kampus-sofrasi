@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         env_file=BACKEND_ENV_FILE, env_file_encoding="utf-8", extra="ignore"
     )
 
-    app_name: str = "Dinamik Yemek İsrafı ve Askıda Öğün Ağı"
+    app_name: str = "Kampüs Sofrası"
     app_env: str = "development"  # development | test | production
     debug: bool = False
 

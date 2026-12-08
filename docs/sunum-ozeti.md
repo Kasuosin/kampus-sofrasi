@@ -1,4 +1,6 @@
-# Dinamik Yemek İsrafı ve Askıda Öğün Ağı — Proje Özeti
+# Kampüs Sofrası — Proje Özeti
+
+> Dinamik Yemek İsrafı ve Askıda Öğün Ağı
 
 **Dokuz Eylül Üniversitesi · Akademik proje · Durum: S0–S6 tamamlandı (08.12.2026)**
 

@@ -21,11 +21,12 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-8 p-6">
       <header>
+        <img src="/deu-logo.png" alt="Dokuz Eylül Üniversitesi logosu" className="mb-4 h-20 w-auto" />
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">
           Dokuz Eylül Üniversitesi
         </p>
         <h1 className="mt-1 text-3xl font-bold text-gray-900">
-          Dinamik Yemek İsrafı ve Askıda Öğün Ağı
+          Kampüs Sofrası
         </h1>
         <p className="mt-2 text-gray-600">
           Bu sayfa sistem bileşenlerinin çalışıp çalışmadığını gösterir. Uygulamayı kullanmak için{' '}

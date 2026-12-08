@@ -5,10 +5,11 @@ export function AuthLayout({ title, subtitle, children, footer }) {
     <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
+          <img src="/deu-logo.png" alt="Dokuz Eylül Üniversitesi logosu" className="mx-auto mb-3 h-20 w-auto" />
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
             Dokuz Eylül Üniversitesi
           </p>
-          <h1 className="mt-1 text-lg font-bold text-gray-900">Yemek Dayanışma Ağı</h1>
+          <h1 className="mt-1 text-lg font-bold text-gray-900">Kampüs Sofrası</h1>
         </div>
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-semibold text-gray-900">{title}</h2>

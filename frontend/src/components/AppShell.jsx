@@ -28,13 +28,16 @@ export default function AppShell({ title, children, wide = false }) {
     <div className="min-h-screen bg-gray-50 print:bg-white">
       <header className="border-b border-gray-200 bg-white print:hidden">
         <div className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3`}>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
-              Yemek Dayanışma Ağı
-            </p>
-            <p className="text-sm text-gray-700">
-              {user.display_name} · <span className="text-gray-500">{ROLE_LABEL[user.role]}</span>
-            </p>
+          <div className="flex items-center gap-3">
+            <img src="/deu-logo.png" alt="Dokuz Eylül Üniversitesi logosu" className="h-10 w-auto" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
+                Kampüs Sofrası
+              </p>
+              <p className="text-sm text-gray-700">
+                {user.display_name} · <span className="text-gray-500">{ROLE_LABEL[user.role]}</span>
+              </p>
+            </div>
           </div>
           <button
             type="button"
